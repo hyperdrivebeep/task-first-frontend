@@ -32,6 +32,8 @@ git clone https://github.com/hyperdrivebeep/task-first-frontend.git
 
 단계 검사에는 **Node.js 18 이상**, 출처 보드와 비교 이미지 생성에는 **PATH에서 실행할 수 있는 FFmpeg**가 필요합니다. 실제 화면 캡처에는 브라우저가 필요하며, 이미지 생성 시안을 요청할 때는 해당 도구를 사용할 수 있어야 합니다.
 
+기업 리포트·피치덱을 참고할 때는 S3에서 [페이지 검색 도구](skills/task-first-frontend/scripts/report-pages.py)로 관련 쪽을 찾고 원본을 확인합니다. S4 출처 보드에는 해당 쪽에서 채택한 부분과 시안에서 바꾼 부분을 나란히 둡니다. PDF 라이브러리 위치, 본문 검색, 이미지 전용 쪽의 OCR과 배치 검색은 [조사 방법](skills/task-first-frontend/references/audit-and-research.md#기업-리포트와-피치덱)에 있습니다.
+
 ## 각 단계에서 남는 것
 
 | 단계 | 확인할 질문 | 작업 폴더의 산출물 |

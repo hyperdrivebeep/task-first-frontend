@@ -50,12 +50,16 @@ description: "Design or substantially redesign a frontend from actual code, user
 
 ### S3 레퍼런스
 
+브랜드 표현이나 정보 배치를 결정할 때 [기업 리포트·피치덱 조사 방법](references/audit-and-research.md#기업-리포트와-피치덱)을 따른다. 채택한 PDF 쪽과 해당 화면을 `02-refs/INDEX.md`에 연결한다.
+
 - [site-list.json](references/site-list.json)에서 계약의 `ref_tags`에 해당하는 사이트는 **모두** 방문한다. 건너뛸 수 있는 곳은 유료라 들어갈 수 없는 곳뿐이고, 사이트마다 이유를 적는다. "못 봄"만 적으면 게이트가 FAIL을 낸다.
 - `visited`로 적은 사이트는 그 사이트 URL의 캡처가 차용표에 하나 이상 있어야 한다.
 - 과업마다 비교할 화면 3~5개를 사이트 2곳 이상에서 모은다.
 - 로그인된 사용자 브라우저를 쓰기 **전에 사용자에게 묻는다.** 허락이 없거나 열리지 않으면 대화창에서 바로 알린다.
 
 ### S4 시안·출처 보드·안티슬롭
+
+PDF에서 가져온 요소가 있으면 해당 쪽의 캡처를 출처 보드의 시안 요소와 짝짓는다. 배경색과 헤드라인의 근거는 [AS-5 점검](references/anti-slop.md#배경색과-헤드라인)에 기록한다.
 
 - `board.md`에 적용 규칙 ID, 시안 ID, 해당 규칙을 반영한 구체적인 설계 결정을 연결한다. 실행 검증이 필요한 규칙도 이때 필요한 처리 중·실패·복구 상태를 설계한다. 여러 시안이 공유하는 결정은 한 번 기록한다. 기존 시안의 작은 수정은 S4를 건너뛰고 계약과 판정표를 사용한다.
 - 같은 사례·데이터·상태·폭으로 구조가 다른 시안을 기본 3개 만든다(사용자가 정한 수가 우선). 색만 바꾼 것은 다른 시안이 아니다.
@@ -73,6 +77,8 @@ description: "Design or substantially redesign a frontend from actual code, user
 [guardrails](references/guardrails/README.md)의 rule ID(F/P/C/I/T)와 [verification](references/verification/README.md)의 검사를 행 하나씩 `PASS / FAIL / UNVERIFIED / N/A`로 판정한다. N/A에는 이유를 쓴다. foundations·patterns의 규칙은 모두 행이 있어야 한다(묶은 행 허용). 필수 행의 FAIL은 단계를 차단한다. 설계 전용 작업에서는 기존 코드 리뷰 대상으로 정한 UI 행을 S5에서 판정하고, 그 밖의 필수 UNVERIFIED 행은 WARN으로 남겨 보고서에 "UI 미검증"이라고 쓴다.
 
 ### S6 구현·애프터
+
+S4에서 정한 배경색·문구·정보 순서를 바꿨거나 PDF를 근거로 삼았다면, 선택 시안과 같은 폭의 실제 화면을 비교해 유지한 결정과 달라진 부분을 기록한다.
 
 실제 변경 후 S1의 적용 규칙을 같은 조건에서 확인한다. 시안에서 이미 확인한 항목도 구현 화면과 대조한다. 판정표에는 실제 관찰과 `05-after/` 아래의 근거 파일을 남긴다. 저장 성공이나 재시도처럼 화면만으로 알 수 없는 결과는 요청·저장 기록으로 확인한다.
 
