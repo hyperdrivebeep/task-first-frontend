@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Renders provenance boards and before/alternative comparison images from the work folder,
 // so the images show exactly the regions declared in board.md. Needs ffmpeg on PATH.
-// Usage: node compose.mjs <work> [boards|compare|all]
+// Usage: node compose.mjs <work> [boards|compare|fidelity|all]
 // Writes, next to every image, a <name>.json manifest (input files, sha256, crops, output sha256)
 // that gate.mjs checks: editing board.md or a source image without recomposing FAILs the gate.
 import fs from 'node:fs';
@@ -10,8 +10,8 @@ import { spawnSync } from 'node:child_process';
 import { isFile, sha256, parseTables, findTable, imageDims, findImage, parseGateBlock, kvList, parseCrop, cropFits, cropKey, boardAltImage } from './lib.mjs';
 
 const [workArg, what = 'all'] = process.argv.slice(2);
-if (!workArg || !['boards', 'compare', 'all'].includes(what)) {
-  console.error('usage: node compose.mjs <work> [boards|compare|all]');
+if (!workArg || !['boards', 'compare', 'fidelity', 'all'].includes(what)) {
+  console.error('usage: node compose.mjs <work> [boards|compare|fidelity|all]');
   process.exit(2);
 }
 const work = path.resolve(workArg);
@@ -106,5 +106,38 @@ function compare() {
   }
 }
 
-if (what !== 'compare') boards();
-if (what !== 'boards') compare();
+// Fidelity bar: the alternative's real product screen (board.md fidelity table) on the left, each section capture
+// (03-alts/steps) and the final alternative at the widest width on the right, both cut to a 16:10 viewport and
+// scaled to the same height so type sizes, spacing and component detail can be compared.
+const FID_H = 720;
+function fidelity() {
+  const md = path.join(work, '03-alts', 'boards', 'board.md');
+  if (!isFile(md)) die('03-alts/boards/board.md missing');
+  const t = findTable(parseTables(fs.readFileSync(md, 'utf8')), ['alt', 'fidelity_ref']);
+  if (!t) die('board.md fidelity table needs columns alt | fidelity_ref | 맞춘 것 | 아직 다른 것');
+  const dir = path.join(work, '03-alts'), stepsDir = path.join(dir, 'steps'), outDir = path.join(dir, 'fidelity');
+  fs.mkdirSync(outDir, { recursive: true });
+  const w = Math.max(...widths);
+  const view = (i, tag) => `[${i}:v]crop=iw:'min(ih,iw*10/16)':0:0,scale=-2:${FID_H},setsar=1${tag}`;
+  for (const row of t.rows) {
+    const id = t.get(row, 'alt').toLowerCase().replace(/^alt-/, '');
+    const ref = path.join(work, '02-refs', t.get(row, 'fidelity_ref'));
+    if (!isFile(ref)) die(`board.md line ${row.line}: fidelity_ref ${t.get(row, 'fidelity_ref')} not in 02-refs`);
+    const targets = (fs.existsSync(stepsDir) ? fs.readdirSync(stepsDir) : [])
+      .map((n) => ({ n, m: n.match(new RegExp(`^alt-${id}-step(\\d+)-${w}\\.(png|webp)$`, 'i')) })).filter((x) => x.m)
+      .map((x) => ({ file: path.join(stepsDir, x.n), name: `fidelity-${id}-step${Number(x.m[1])}.png` }));
+    const fin = findImage(dir, `alt-${id}-${w}`);
+    if (!fin) die(`fidelity ${id}: 03-alts/alt-${id}-${w} missing`);
+    targets.push({ file: fin, name: `fidelity-${id}.png` });
+    for (const tg of targets) {
+      const out = path.join(outDir, tg.name);
+      ffmpeg(['-i', ref, '-i', tg.file, '-filter_complex', `${view(0, `,pad=iw+${GAP}:ih:0:0:white[l]`)};${view(1, '[r]')};[l][r]hstack[out]`, '-map', '[out]', '-frames:v', '1'], out);
+      writeManifest(out, 'fidelity', [{ file: ref }, { file: tg.file }], { alt: id, width: w });
+      console.log(`fidelity ${rel(out)}`);
+    }
+  }
+}
+
+if (what === 'all' || what === 'boards') boards();
+if (what === 'all' || what === 'compare') compare();
+if (what === 'all' || what === 'fidelity') fidelity();
