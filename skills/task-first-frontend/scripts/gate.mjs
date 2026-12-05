@@ -196,10 +196,29 @@ function judgeBar(px, color) {
   return 'INFO';
 }
 
+// AS-7: first font families that are system defaults; AS-5: cream page canvas (both documented in references/anti-slop.md).
+const SYSTEM_FONTS = new Set(['system-ui', '-apple-system', 'blinkmacsystemfont', 'sans-serif', 'serif', 'monospace', 'cursive', 'fantasy', 'ui-sans-serif', 'ui-serif', 'ui-monospace', 'ui-rounded', 'segoe ui', 'arial', 'helvetica', 'helvetica neue', 'roboto', 'georgia', 'times', 'times new roman', 'verdana', 'tahoma', 'courier', 'courier new', 'malgun gothic', '맑은 고딕', 'batang', '바탕', 'batangche', 'gulim', '굴림', 'dotum', '돋움', 'gungsuh', '궁서', 'apple sd gothic neo', 'applegothic']);
+const FONT_KEYWORDS = /^(inherit|initial|unset|revert|revert-layer|caption|icon|menu|message-box|small-caption|status-bar)$/;
+function firstFamily(prop, value) {
+  let v = value.trim();
+  if (prop === 'font') {
+    const m = v.match(/(?:^|\s)[\d.]+(?:px|em|rem|%|pt|pc|vw|vh|vmin|vmax|ch|ex|q|mm|cm|in)(?:\s*\/\s*[\w.%-]+)?\s+(.+)$/i);
+    if (!m) return null; v = m[1];
+  }
+  const f = v.split(',')[0].trim().replace(/^['"]|['"]$/g, '').toLowerCase();
+  return !f || FONT_KEYWORDS.test(f) || /^var\(/.test(f) ? null : f;
+}
+const CANVAS_SEL = /(^|[\s,>+~])(html|body|:root|main)(?=$|[\s,.:#[>+~])/i;
+function isCream(c) {
+  if (!c || c.a < 0.5 || isAccent(c)) return false;
+  const l = (Math.max(c.r, c.g, c.b) + Math.min(c.r, c.g, c.b)) / 510;
+  return l >= 0.85 && c.r >= c.g && c.g >= c.b && c.r - c.b >= 8;
+}
 function lintAlternatives(files) {
-  const rules = []; const htmls = [];
+  const rules = []; const htmls = []; let rawAll = '';
   for (const f of files) {
     const text = readText(f) ?? '';
+    rawAll += text + '\n';
     if (f.toLowerCase().endsWith('.css')) rules.push(...parseCss(text, f));
     else {
       htmls.push({ file: f, text });
@@ -213,10 +232,18 @@ function lintAlternatives(files) {
   const where = (r) => `${rel(r.file)}:${r.line} ${r.sel.replace(/\s+/g, ' ').slice(0, 60)}`;
   let barFails = 0, barInfos = 0;
   const cardSelectors = []; const pillSelectors = []; const accentBg = new Map();
+  const firstFamilies = new Map(); const creamBg = new Map();
 
   for (const r of rules) {
     const d = Object.fromEntries(r.decls.map((x) => [x.prop, resolve(x.value)]));
     const textColor = d.color ? parseColor(d.color) : null;
+    for (const prop of ['font-family', 'font']) {
+      const fam = d[prop] !== undefined ? firstFamily(prop, d[prop]) : null;
+      if (!fam) continue;
+      if (!firstFamilies.has(r.file)) firstFamilies.set(r.file, new Set());
+      firstFamilies.get(r.file).add(fam);
+    }
+    if (CANVAS_SEL.test(r.sel)) for (const c of colorsIn(d.background || d['background-color'] || '')) if (isCream(c)) creamBg.set(hex(c), where(r));
     // 1) left / inline-start border bars
     for (const prop of ['border-left', 'border-inline-start']) {
       if (d[prop] === undefined) continue;
@@ -328,6 +355,15 @@ function lintAlternatives(files) {
   else pass(`anti-slop: no colored pill repeated more than ${maxPillRepeat} times`);
   if (accentBg.size > maxAccentBg) warn(`anti-slop: ${accentBg.size} distinct accent-colored backgrounds (limit ${maxAccentBg}): ${[...accentBg.keys()].join(' ')}`);
   else pass(`anti-slop: ${accentBg.size} distinct accent-colored background(s) (limit ${maxAccentBg})`);
+  // per source file: a file whose every first family is a system default renders in default fonts
+  const defaultOnly = [...firstFamilies].filter(([, s]) => [...s].every((f) => SYSTEM_FONTS.has(f)));
+  const chosen = [...new Set([...firstFamilies.values()].flatMap((s) => [...s]).filter((f) => !SYSTEM_FONTS.has(f)))];
+  if (!firstFamilies.size) warn('anti-slop: no font-family declared; alternatives render in the browser default font (AS-7)');
+  for (const [f, s] of defaultOnly) warn(`anti-slop: ${rel(f)} uses only system default fonts as first choice (${[...s].join(', ')}); choose and load real typefaces for body text and numbers (AS-7)`);
+  if (chosen.length && !/@font-face/i.test(rawAll)) warn(`anti-slop: chosen font(s) ${chosen.join(', ')} are not loaded with @font-face in 03-alts; captures may show a fallback (AS-7)`);
+  else if (chosen.length && !defaultOnly.length) pass(`anti-slop: chosen font(s) ${chosen.join(', ')} loaded with @font-face`);
+  if (creamBg.size) warn(`anti-slop: cream/off-white page background ${[...creamBg].map(([k, w]) => `${k} at ${w}`).join('; ')}; record the product or brand reason in the AS-5 note and compare a white render`);
+  else pass('anti-slop: no cream/off-white page background');
 }
 // ---------- markup built in <script> ----------
 // Static expansion of string/template literals that contain HTML tags (documented in references/anti-slop.md).
@@ -658,7 +694,50 @@ function composedManifest(img, kind) {
   }
   return m;
 }
-const AS_IDS = ['AS-1', 'AS-2', 'AS-3', 'AS-4', 'AS-5'];
+const AS_IDS = ['AS-1', 'AS-2', 'AS-3', 'AS-4', 'AS-5', 'AS-6', 'AS-7', 'AS-8', 'AS-9'];
+// Fidelity bar (references/design-and-ideation.md, anti-slop.md AS-6): one real product screen per alternative,
+// >= 3 section-by-section captures for html alternatives, and a compose.mjs fidelity image for every capture.
+function checkFidelity(tables, ids, dir) {
+  const t = findTable(tables, ['alt', 'fidelity_ref', '맞춘 것', '아직 다른 것']);
+  if (!t) { fail('board.md: fidelity table (alt|fidelity_ref|맞춘 것|아직 다른 것) missing; pick one real product screen per alternative (anti-slop.md AS-6)'); return; }
+  const index = readText(W('02-refs', 'INDEX.md'));
+  const borrowT = index === null ? null : findTable(parseTables(index), ['file', 'url', 'captured_at', 'platform', 'product']);
+  const screens = new Set((borrowT?.rows ?? []).map((row) => normPath(path.resolve(W('02-refs'), borrowT.get(row, 'file')))));
+  const w = Math.max(...contract.widths);
+  const refOf = new Map(); let ok = true;
+  for (const row of t.rows) {
+    const alt = t.get(row, 'alt').toLowerCase().replace(/^alt-/, ''), ref = t.get(row, 'fidelity_ref'), label = `board.md line ${row.line}`;
+    if (!ids.has(alt)) { fail(`${label}: fidelity row for unknown alternative "${alt}"`); ok = false; continue; }
+    if (isEmpty(t.get(row, '맞춘 것')) || isEmpty(t.get(row, '아직 다른 것'))) { fail(`${label}: 맞춘 것 / 아직 다른 것 must both be filled (write 없음 when nothing differs)`); ok = false; }
+    const rp = path.resolve(W('02-refs'), ref);
+    if (isEmpty(ref) || !isFile(rp)) { fail(`${label}: fidelity_ref "${ref}" not found in 02-refs`); ok = false; continue; }
+    if (!screens.has(normPath(rp))) { fail(`${label}: fidelity_ref ${ref} is not a product screen in the 02-refs/INDEX.md borrow table (pitch-deck or report pages are style evidence only)`); ok = false; continue; }
+    refOf.set(alt, rel(rp).toLowerCase());
+  }
+  for (const id of ids) if (!refOf.has(id)) { fail(`board.md: alternative ${id} has no fidelity row`); ok = false; }
+  if (ok) pass(`fidelity: a real product screen is the bar for every alternative (${[...refOf].map(([k, v]) => `${k}:${path.basename(v)}`).join(', ')})`);
+  const stepsDir = path.join(dir, 'steps');
+  for (const [id, ref] of refOf) {
+    const steps = listDir(stepsDir).map((n) => ({ n, m: n.match(new RegExp(`^alt-${id}-step(\\d+)-${w}\\.(png|webp)$`, 'i')) })).filter((x) => x.m)
+      .map((x) => ({ file: path.join(stepsDir, x.n), step: Number(x.m[1]) })).sort((a, b) => a.step - b.step);
+    const distinct = new Set(steps.map((s) => sha256(s.file))).size;
+    if (contract.altSource === 'imagegen') na(`03-alts/steps: alternative ${id} is imagegen (no section-by-section build)`);
+    else if (distinct < 3) fail(`03-alts/steps: alternative ${id} has ${distinct} distinct section capture(s) at ${w}px; need >= 3 alt-${id}-step<n>-${w}.png, one per section drawn`);
+    else pass(`03-alts/steps: alternative ${id} built in ${steps.length} section capture(s)`);
+    const finalAlt = findImage(dir, `alt-${id}-${w}`);
+    const targets = [...steps.map((s) => ({ stem: `fidelity-${id}-step${s.step}`, src: s.file })), { stem: `fidelity-${id}`, src: finalAlt }];
+    let good = 0;
+    for (const tg of targets) {
+      const p = findImage(path.join(dir, 'fidelity'), tg.stem);
+      if (!p) { fail(`03-alts/fidelity/${tg.stem}.png missing (run scripts/compose.mjs <work> fidelity)`); continue; }
+      const m = composedManifest(p, 'fidelity'); if (!m) continue;
+      const files = (m.inputs || []).map((i) => i.file.toLowerCase());
+      if (!tg.src || !files.includes(ref) || !files.includes(rel(tg.src).toLowerCase())) { fail(`${rel(p)}: not composed from ${ref} and ${tg.src ? rel(tg.src) : `alt-${id}-${w}`}`); continue; }
+      good++;
+    }
+    if (good === targets.length) pass(`03-alts/fidelity: ${good} comparison image(s) for alternative ${id} beside ${path.basename(ref)}`);
+  }
+}
 const alternativeIds = new Set();
 function s4() {
   if (!needContract('alternatives')) return;
@@ -731,6 +810,9 @@ function s4() {
       if (ok) pass(`anti-slop self-check: ${AS_IDS.join(', ')} PASS for every alternative`);
     }
   }
+  if (isEmpty(contract.kv.typical_scale)) fail('00-contract.md gate block: typical_scale missing (real usage scale the fixed case fills, e.g. "보유 10~15종목, 계좌 2개"; anti-slop.md AS-9)');
+  else pass(`typical_scale: ${contract.kv.typical_scale}`);
+  if (md !== null) checkFidelity(parseTables(md), ids, dir);
   if (contract.existing === 'yes') {
     const screen = contract.kv.compare_screen || contract.screens[0];
     if (!contract.screens.includes(screen)) fail(`compare_screen "${screen}" is not in screens`);

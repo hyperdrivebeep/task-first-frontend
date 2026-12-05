@@ -11,6 +11,8 @@
   03-alts/alt-<id>-<width>.png|webp          S4  + 원본 *.html / *.css (03-alts 아래 아무 위치)
   03-alts/boards/board-<id>.png + .json      S4  (scripts/compose.mjs가 만든다)
   03-alts/compare/compare-<id>-<width>.png + .json  S4  (existing_ui: yes, compose.mjs)
+  03-alts/steps/alt-<id>-step<n>-<width>.png|webp  S4  (한 영역씩 그린 단계 캡처, 가장 넓은 폭)
+  03-alts/fidelity/fidelity-<id>[-step<n>].png + .json  S4  (완성도 기준 비교판, compose.mjs)
   03-alts/boards/board.md                    S4
   04-verdicts.md                             S5
   05-after/after-<screen>-<width>.png|webp   S6  (01-before와 같은 이름 뒷부분, 같은 픽셀 크기)
@@ -49,6 +51,7 @@ client_review: changes
 client_review_reason: 저장 요청과 응답 처리 방식을 변경한다.
 alternatives: 3
 alt_source: html
+typical_scale: 보유 10~15종목, 계좌 2개, 공시 주 3건
 ```
 ````
 
@@ -65,7 +68,8 @@ alt_source: html
 | `guardrail_topics` | 이번 작업의 기능·입력에 해당하는 규칙 주제, 쉼표 구분 | 규칙집 출처 URL의 마지막 경로 이름. 예: `buttons, keyboards, payment`. 일반 결제의 `payment`는 T-16·T-17의 `apple-pay` 주제에 대응한다. |
 | `selected_alt` | 선택한 시안 파일의 ID | `implement`의 S5부터 필요하다. `alt-b-390.png`를 선택했다면 `b`를 쓴다. |
 | `alternatives` | 정수, 기본 3 | 3 미만이면 `alternatives_reason:` 필수 (사용자 지정 수) |
-| `alt_source` | `html` (기본) / `imagegen` | imagegen이면 html/css 검사를 건너뛰고 WARN |
+| `alt_source` | `html` (기본) / `imagegen` | imagegen이면 html/css 검사와 단계 캡처 검사를 건너뛰고 WARN |
+| `typical_scale` | 실제 사용 규모 (예: `보유 10~15종목, 계좌 2개, 공시 주 3건`) | S4(`small-fix` 제외)에서 필수. 고정 케이스가 이 규모를 채운다 ([AS-9](anti-slop.md)) |
 
 ref_tags 어휘: `screens`(실제 제품 화면), `flows`(과업 흐름 녹화), `paywall`, `landing`, `web-visual`, `motion-visual`, `nav-footer`, `microinteraction`, `motion-code`, `a11y`, `react-primitives`, `public-forms`, `enterprise`, `platform`, `ecommerce`, `cro`, `fintech`, `email`, `portfolio`, `history`, `typography`, `identity`, `design-kit`, `marketing-build`, `korean`, `principles`. 대부분의 앱 화면 작업은 최소 `screens, flows, principles`를 고른다.
 
@@ -118,6 +122,8 @@ node skills/task-first-frontend/scripts/guardrails.mjs
 - html/css 원본: 03-alts 아래 어디든 둔다. 게이트가 안티슬롭 검사를 한다([anti-slop.md](anti-slop.md)).
 - `boards/board-<id>.png`: 시안마다 출처 보드 한 장. `node <skill>/scripts/compose.mjs <work> boards`가 `board.md`의 좌표로 레퍼런스 부분(왼쪽)과 시안 요소(오른쪽)를 잘라 요소마다 한 줄씩 쌓고, 옆에 생성 기록 `board-<id>.json`(입력 파일, sha256, 좌표, 출력 sha256)을 쓴다. ffmpeg가 필요하다.
 - `compare/compare-<id>-<width>.png`: `existing_ui: yes`면 시안 × 폭마다 필요하다. `compose.mjs <work> compare`가 `01-before/before-<compare_screen>-<width>`(왼쪽)와 `alt-<id>-<width>`(오른쪽)를 나란히 붙이고 생성 기록을 쓴다. `compare_screen`은 ```gate 블록의 선택 키이며 기본값은 `screens`의 첫 화면이다.
+- `steps/alt-<id>-step<n>-<width>.png|webp`: html 시안은 시안마다 가장 넓은 폭으로 서로 다른 단계 캡처 3장 이상. 영역 하나를 그릴 때마다 찍는다.
+- `fidelity/fidelity-<id>-step<n>.png`, `fidelity/fidelity-<id>.png`: `compose.mjs <work> fidelity`가 `board.md` 완성도 기준 표의 `fidelity_ref`(왼쪽)와 단계 캡처·최종 시안(오른쪽, 가장 넓은 폭)을 같은 높이로 붙이고 생성 기록을 쓴다. 게이트가 단계마다, 최종 시안마다 있는지 확인한다.
 - 게이트는 생성 기록으로 검사한다: 출력 이미지가 기록과 같은지, 입력 파일이 그 뒤에 바뀌지 않았는지, 보드의 행이 지금의 `board.md` 행(파일·좌표)과 같은지. 하나라도 어긋나면 FAIL이고, 다시 만들면 된다.
 - `boards/board.md`: 아래 출처·자가 점검 표와 규칙별 설계 결정표를 둔다.
 
@@ -132,9 +138,14 @@ node skills/task-first-frontend/scripts/guardrails.mjs
 | alt | check | result | note |
 | --- | --- | --- | --- |
 | a | AS-1 | PASS | 왼쪽 강조 막대 없음 |
+
+## 완성도 기준
+| alt | fidelity_ref | 맞춘 것 | 아직 다른 것 |
+| --- | --- | --- | --- |
+| a | ref-wealthfolio-insights.png | 본문 14/13px, 숫자 32px 두 단계, 8px 간격 격자, 표 오른쪽 정렬, 아이콘 16px | 지도 칸 안 글자 크기는 아직 기준보다 큼 |
 ```
 
-출처 표의 `ref_file`은 02-refs에 있는 파일이거나 `자체 설계`다. `ref_crop`은 그 레퍼런스 이미지의 픽셀 좌표 `x,y,w,h`로, 가져온 부분만 감싼다(`자체 설계`면 `-`). `alt_crop`은 가장 넓은 폭의 시안 이미지(`alt-<id>-<최대 폭>`)에서 그 요소의 좌표다. 시안의 다른 화면(지도, 문제 화면 등)에 있는 요소는 선택 열 `alt_image`에 03-alts 안의 그 화면 이미지 파일 이름을 적고, `alt_crop`은 그 이미지의 좌표로 적는다. 좌표가 이미지 밖이거나 형식이 틀리면 FAIL이다. 자가 점검 표는 시안마다 AS-1~AS-5 다섯 행이 있어야 하고, `result`는 PASS/FAIL이다. FAIL이 있으면 게이트도 FAIL이다. 시안을 고친 뒤 다시 점검한다.
+출처 표의 `ref_file`은 02-refs에 있는 파일이거나 `자체 설계`다. `ref_crop`은 그 레퍼런스 이미지의 픽셀 좌표 `x,y,w,h`로, 가져온 부분만 감싼다(`자체 설계`면 `-`). `alt_crop`은 가장 넓은 폭의 시안 이미지(`alt-<id>-<최대 폭>`)에서 그 요소의 좌표다. 시안의 다른 화면(지도, 문제 화면 등)에 있는 요소는 선택 열 `alt_image`에 03-alts 안의 그 화면 이미지 파일 이름을 적고, `alt_crop`은 그 이미지의 좌표로 적는다. 좌표가 이미지 밖이거나 형식이 틀리면 FAIL이다. 자가 점검 표는 시안마다 AS-1~AS-9 아홉 행이 있어야 하고, `result`는 PASS/FAIL이다. 완성도 기준 표는 시안마다 한 행이다. `fidelity_ref`는 `02-refs/INDEX.md` 차용표에 있는 실제 제품 화면 캡처여야 한다(문서 근거 표의 PDF 쪽은 안 된다). `맞춘 것`과 `아직 다른 것`을 모두 채운다. 다른 것이 없으면 `없음`이라고 쓴다. FAIL이 있으면 게이트도 FAIL이다. 시안을 고친 뒤 다시 점검한다.
 
 S4를 수행했다면 같은 파일에 아래 결정표도 둔다. 모든 적용 ID에 대해 실제 시안마다 결정이 있어야 한다. `alt`에는 실제 ID(여러 개는 쉼표 구분) 또는 공통 결정인 `all`을 쓴다.
 

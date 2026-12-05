@@ -23,7 +23,7 @@ description: "Design or substantially redesign a frontend from actual code, user
 | S1 | 계약: 사람·여정·이상 상태·고정 케이스·상태 | `00-contract.md` (```gate 블록 포함) | `--stage 1` | [guardrails/references/method.md](references/guardrails/references/method.md), [discovery-and-tasks.md](references/discovery-and-tasks.md), [상태별 안내와 다음 행동](references/verification/references/state-design.md) |
 | S2 | 비포 캡처 | `01-before/before-<screen>-<width>.png\|webp` | `--stage 2` | [audit-and-research.md](references/audit-and-research.md) |
 | S3 | 레퍼런스 방문·캡처 | `02-refs/INDEX.md`, `02-refs/ref-*.png` | `--stage 3` | [audit-and-research.md](references/audit-and-research.md), [guides/01](references/guides/01-good-ui-ux-reference-guide.md), [guides/02](references/guides/02-no-ai-slop-mobile-web-ui-ux.md), [site-list.json](references/site-list.json) |
-| S4 | 시안(기본 3개) + 시안별 출처 보드 + 비포·시안 비교판 + 안티슬롭 | `03-alts/alt-<id>-<width>.*`, html/css 원본, `board.md`, `scripts/compose.mjs`로 만든 `03-alts/boards/board-<id>.png`와 `03-alts/compare/compare-<id>-<width>.png` | `--stage 4` | [design-and-ideation.md](references/design-and-ideation.md), [anti-slop.md](references/anti-slop.md) |
+| S4 | 시안(기본 3개) + 완성도 기준 + 한 영역씩 그린 단계 캡처 + 시안별 출처 보드 + 비포·시안 비교판 + 안티슬롭 | `03-alts/alt-<id>-<width>.*`, html/css 원본, `03-alts/steps/alt-<id>-step<n>-<width>.*`, `board.md`, `scripts/compose.mjs`로 만든 `03-alts/boards/board-<id>.png`, `03-alts/fidelity/fidelity-<id>*.png`, `03-alts/compare/compare-<id>-<width>.png` | `--stage 4` | [design-and-ideation.md](references/design-and-ideation.md), [anti-slop.md](references/anti-slop.md) |
 | S5 | 가드레일·검증 판정표 | `04-verdicts.md` | `--stage 5` | [guardrails/](references/guardrails/README.md), [verification/](references/verification/README.md) |
 | S6 | 구현 + 애프터 캡처 (S2와 같은 크기·상태) | `05-after/after-<screen>-<width>.*` | `--stage 6` | [implementation-and-validation.md](references/implementation-and-validation.md), [verification/references/browser-evidence.md](references/verification/references/browser-evidence.md) |
 | S7 | 보고 (이미지 본문 삽입, PR 링크) | `06-report.md` | `--stage 7` | [implementation-and-validation.md](references/implementation-and-validation.md) |
@@ -50,11 +50,12 @@ description: "Design or substantially redesign a frontend from actual code, user
 
 ### S3 레퍼런스
 
-브랜드 표현이나 정보 배치를 결정할 때 [기업 리포트·피치덱 조사 방법](references/audit-and-research.md#기업-리포트와-피치덱)을 따른다. 채택한 PDF 쪽과 해당 화면을 `02-refs/INDEX.md`에 연결한다.
+색·글꼴·숫자 표현 같은 스타일을 결정할 때 [기업 리포트·피치덱 조사 방법](references/audit-and-research.md#기업-리포트와-피치덱)을 따른다. 채택한 PDF 쪽과 해당 화면을 `02-refs/INDEX.md`에 연결한다. 피치덱·리포트 쪽은 스타일 근거로만 쓴다. 화면 구조와 완성도 기준은 실제 제품 화면에서 찾는다([레퍼런스의 역할](references/design-and-ideation.md#레퍼런스의-역할과-완성도-기준)).
 
 - [site-list.json](references/site-list.json)에서 계약의 `ref_tags`에 해당하는 사이트는 **모두** 방문한다. 건너뛸 수 있는 곳은 유료라 들어갈 수 없는 곳뿐이고, 사이트마다 이유를 적는다. "못 봄"만 적으면 게이트가 FAIL을 낸다.
 - `visited`로 적은 사이트는 그 사이트 URL의 캡처가 차용표에 하나 이상 있어야 한다.
 - 과업마다 비교할 화면 3~5개를 사이트 2곳 이상에서 모은다.
+- 완성도 기준으로 쓸 실제 제품 화면을 차용표에 넣는다. 시안과 같은 종류의 화면(대시보드면 대시보드)이고 가장 넓은 폭의 캡처다. 사용자가 고른 구조 레퍼런스가 있으면 그것을 쓴다.
 - 로그인된 사용자 브라우저를 쓰기 **전에 사용자에게 묻는다.** 허락이 없거나 열리지 않으면 대화창에서 바로 알린다.
 
 ### S4 시안·출처 보드·안티슬롭
@@ -66,7 +67,11 @@ PDF에서 가져온 요소가 있으면 해당 쪽의 캡처를 출처 보드의
 - 출처 보드는 손으로 그리지 않는다. `board.md`의 요소마다 레퍼런스에서 가져온 부분의 좌표(`ref_crop`)와 시안에서 그 요소의 좌표(`alt_crop`)를 `x,y,w,h` 픽셀로 적고, `node <skill>/scripts/compose.mjs <work> all`로 보드 이미지(왼쪽 레퍼런스 부분, 오른쪽 시안 요소)를 만든다. "가져온 것 / 바꾼 것"은 `board.md`와 보고서에 적는다. 게이트는 좌표가 이미지 안에 있는지, 보드가 지금의 `board.md`·레퍼런스·시안 파일로 만들어졌는지(생성 기록의 해시)를 검사한다. `board.md`나 원본을 고친 뒤 다시 만들지 않으면 FAIL이다.
 - 기존 화면이 있으면(`existing_ui: yes`) 같은 스크립트가 시안 × 폭마다 비포·시안 비교판(`03-alts/compare/compare-<id>-<width>.png`, 왼쪽 비포·오른쪽 시안)을 만든다. 비교할 화면은 계약의 `compare_screen`(기본은 `screens`의 첫 화면)이다. 없거나 원본과 맞지 않으면 FAIL이다.
 - 게이트가 확인하는 것은 "선언한 좌표를 그대로 잘라 보였다"까지다. 그 좌표가 정말 가져온 부분인지는 보고서의 보드 이미지를 보고 사람이 판단한다.
-- [anti-slop.md](references/anti-slop.md)의 AS-1~AS-5를 시안마다 자가 점검한다. 카드의 장식용 왼쪽 강조 막대, 모든 항목의 테두리+둥근 카드를 패널 안에 다시 중첩한 구조, 항목마다 반복되는 색 pill 배지, 사방에 쓴 accent 색이 대상이다. 게이트가 html/css를 검사한다.
+- **완성도 기준을 먼저 정한다.** 시안마다 실제 제품 화면 하나(`02-refs/INDEX.md` 차용표의 캡처)를 `board.md` 완성도 기준 표의 `fidelity_ref`로 정한다. 피치덱·리포트 쪽은 쓸 수 없다. 판단은 "기준 화면과 나란히 놓았을 때 같은 제품군 수준인가"가 먼저이고 규칙 검사는 마지막이다. 구조 레퍼런스의 배치만 따라 그리고 글자 크기 단계·간격·컴포넌트 세부·아이콘·데이터 밀도가 비어 있으면 뼈대만 가져온 것이다(AS-6).
+- **한 영역씩 그린다.** 화면 전체를 한 번에 쓰지 않는다. 영역 하나(예: 윗줄 → 지도 → 목록)를 그릴 때마다 가장 넓은 폭으로 캡처해 `03-alts/steps/alt-<id>-step<n>-<width>.png`로 남기고, `node <skill>/scripts/compose.mjs <work> fidelity`로 기준 화면 옆에 붙여 본 뒤 다음 영역으로 간다. html 시안은 시안마다 서로 다른 단계 캡처가 3장 이상 있어야 한다.
+- **글꼴을 고른다.** 한글 본문 글꼴과 숫자·영문 글꼴을 실제로 골라 `@font-face`로 시안에 싣는다. 시스템 기본 글꼴(맑은 고딕, Segoe UI, Georgia, 바탕 등)만 쓰면 게이트가 WARN을 낸다. 후보 2~3개를 같은 시안에 바꿔 끼운 비교를 사용자에게 보이고 고르게 한다(AS-7).
+- **실제 규모의 데이터를 쓴다.** 계약의 `typical_scale`(실제 사용 규모: 항목 수, 계좌·그룹 수, 기간)을 고정 케이스가 채운다. 실제 이름·날짜·로고·아이콘을 쓰고, 모양을 보려고 넣은 예시 값은 계약에 표시한다(AS-9).
+- [anti-slop.md](references/anti-slop.md)의 AS-1~AS-9를 시안마다 자가 점검한다. 카드의 장식용 왼쪽 강조 막대, 모든 항목의 테두리+둥근 카드를 패널 안에 다시 중첩한 구조, 항목마다 반복되는 색 pill 배지, 사방에 쓴 accent 색이 대상이다. 게이트가 html/css를 검사한다.
 
 ### S5 판정
 
