@@ -34,6 +34,18 @@ git clone https://github.com/hyperdrivebeep/task-first-frontend.git
 
 기업 리포트·피치덱을 참고할 때는 S3에서 [페이지 검색 도구](skills/task-first-frontend/scripts/report-pages.py)로 관련 쪽을 찾고 원본을 확인합니다. S4 출처 보드에는 해당 쪽에서 채택한 부분과 시안에서 바꾼 부분을 나란히 둡니다. PDF 라이브러리 위치, 본문 검색, 이미지 전용 쪽의 OCR과 배치 검색은 [조사 방법](skills/task-first-frontend/references/audit-and-research.md#기업-리포트와-피치덱)에 있습니다.
 
+### 다른 컴퓨터에서 PDF 자료 연결하기
+
+개인 라이브러리의 PDF와 `페이지색인.sqlite`를 같은 폴더에 복원하세요. 기본 위치는 `~/Documents/기업 공개 리포트 및 피치덱`입니다. 다른 위치를 쓰면 Codex 실행 환경의 `TASK_FIRST_REPORTS_DIR`에 그 폴더 경로를 지정하세요. 기존 색인이 있으면 Python의 SQLite FTS5로 바로 본문과 저장된 OCR 결과를 검색할 수 있습니다.
+
+저장소 루트에서 아래 명령을 실행하고 `후보.html`의 축소판을 클릭하면 해당 PDF 쪽이 열립니다.
+
+```sh
+python skills/task-first-frontend/scripts/report-pages.py search "로고 여백" --output 후보.html
+```
+
+자신의 PDF로 처음 색인을 만들 때는 `pypdfium2`와 `Pillow`를 설치하고 같은 스크립트의 `index` 명령을 실행하세요. 개인 자료 원본과 검색 색인은 각자 관리합니다.
+
 ## 각 단계에서 남는 것
 
 | 단계 | 확인할 질문 | 작업 폴더의 산출물 |
