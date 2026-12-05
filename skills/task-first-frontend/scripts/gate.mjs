@@ -694,7 +694,33 @@ function composedManifest(img, kind) {
   }
   return m;
 }
-const AS_IDS = ['AS-1', 'AS-2', 'AS-3', 'AS-4', 'AS-5', 'AS-6', 'AS-7', 'AS-8', 'AS-9'];
+const AS_IDS = ['AS-1', 'AS-2', 'AS-3', 'AS-4', 'AS-5', 'AS-6', 'AS-7', 'AS-8', 'AS-9', 'AS-10'];
+// AS-10 (references/anti-slop.md): an alternative that mixes two or more references declares one shared
+// type scale and section frame in the board.md "공통 틀" table before its sections are drawn.
+function checkFrames(tables, ids) {
+  const prov = findTable(tables, ['alt', 'element', 'ref_file']);
+  if (!prov) return;
+  const refs = new Map();
+  for (const row of prov.rows) {
+    const alt = prov.get(row, 'alt').toLowerCase().replace(/^alt-/, ''), ref = prov.get(row, 'ref_file');
+    if (isEmpty(ref) || /^자체\s*설계$/.test(ref)) continue;
+    if (!refs.has(alt)) refs.set(alt, new Set());
+    refs.get(alt).add(ref.toLowerCase());
+  }
+  const mixed = [...ids].filter((id) => (refs.get(id)?.size || 0) >= 2);
+  if (!mixed.length) { na('frames: no alternative mixes two or more references'); return; }
+  const t = findTable(tables, ['alt', '글자 단계', '영역 틀']);
+  if (!t) { fail(`board.md: shared frame table (alt|글자 단계|영역 틀) missing; ${mixed.map((id) => `${id} mixes ${refs.get(id).size} references`).join(', ')} (anti-slop.md AS-10)`); return; }
+  const have = new Set();
+  for (const row of t.rows) {
+    const alt = t.get(row, 'alt').toLowerCase().replace(/^alt-/, '');
+    if (isEmpty(t.get(row, '글자 단계')) || isEmpty(t.get(row, '영역 틀'))) fail(`board.md line ${row.line}: 글자 단계 / 영역 틀 must both be filled`);
+    else have.add(alt);
+  }
+  const miss = mixed.filter((id) => !have.has(id) && !have.has('all'));
+  if (miss.length) fail(`board.md: shared frame row missing for alternative(s) ${miss.join(', ')} (anti-slop.md AS-10)`);
+  else pass(`frames: shared type scale and section frame declared for ${mixed.join(', ')}`);
+}
 // Fidelity bar (references/design-and-ideation.md, anti-slop.md AS-6): one real product screen per alternative,
 // >= 3 section-by-section captures for html alternatives, and a compose.mjs fidelity image for every capture.
 function checkFidelity(tables, ids, dir) {
@@ -800,7 +826,7 @@ function s4() {
     else {
       const seen = new Map(); let ok = true;
       for (const row of sc.rows) {
-        const alt = sc.get(row, 'alt').toLowerCase().replace(/^alt-/, ''); const chk = sc.get(row, 'check').toUpperCase().match(/AS-\d/)?.[0]; const res = sc.get(row, 'result').toUpperCase();
+        const alt = sc.get(row, 'alt').toLowerCase().replace(/^alt-/, ''); const chk = sc.get(row, 'check').toUpperCase().match(/AS-\d+/)?.[0]; const res = sc.get(row, 'result').toUpperCase();
         if (!chk) continue;
         if (!['PASS', 'FAIL'].includes(res)) { fail(`board.md line ${row.line}: self-check result must be PASS or FAIL`); ok = false; continue; }
         if (res === 'FAIL') { fail(`board.md line ${row.line}: alternative ${alt} fails ${chk} (fix the mockup before moving on)`); ok = false; }
@@ -813,6 +839,7 @@ function s4() {
   if (isEmpty(contract.kv.typical_scale)) fail('00-contract.md gate block: typical_scale missing (real usage scale the fixed case fills, e.g. "보유 10~15종목, 계좌 2개"; anti-slop.md AS-9)');
   else pass(`typical_scale: ${contract.kv.typical_scale}`);
   if (md !== null) checkFidelity(parseTables(md), ids, dir);
+  if (md !== null) checkFrames(parseTables(md), ids);
   if (contract.existing === 'yes') {
     const screen = contract.kv.compare_screen || contract.screens[0];
     if (!contract.screens.includes(screen)) fail(`compare_screen "${screen}" is not in screens`);
