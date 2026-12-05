@@ -594,8 +594,27 @@ function s3() {
   if (rowsOk && borrow.rows.length) pass(`borrow table: ${borrow.rows.length} row(s) complete, every capture file valid`);
   if (!borrow.rows.length) fail('borrow table has no rows');
   const listed = new Set(refs.map((r) => r.abs));
+  const pdfColumns = ['파일명', 'PDF 쪽', '캡처 파일', '관찰', '적용할 시안 요소'];
+  const documents = findTable(tables, pdfColumns);
+  for (const row of documents?.rows ?? []) {
+    const [name, page, capture, observation, use] = pdfColumns.map((col) => documents.get(row, col));
+    const label = `INDEX.md line ${row.line} PDF evidence`;
+    if (!/\.pdf$/i.test(name) || !/^[1-9]\d*$/.test(page) || isEmpty(observation) || isEmpty(use)) {
+      fail(`${label}: supply the PDF filename, one-based page number, observation and design element`);
+      continue;
+    }
+    const capturePath = /^\[[^\]]*\]\((.+)\)$/.exec(capture)?.[1] ?? capture;
+    const file = path.resolve(W('02-refs'), capturePath);
+    if (!normPath(file).startsWith(normPath(W('02-refs')) + '/') ||
+        !/\.(png|webp)$/i.test(file) || !isFile(file) || imageDims(file).error) {
+      fail(`${label}: expected a page capture inside 02-refs`);
+      continue;
+    }
+    // Document crops support editorial decisions. Only product captures count towards site and task coverage.
+    listed.add(normPath(file));
+  }
   const orphans = listDir(W('02-refs')).filter((n) => /\.(png|webp)$/i.test(n) && !listed.has(normPath(W('02-refs', n))));
-  if (orphans.length) warn(`02-refs captures not in the borrow table: ${orphans.join(', ')}`);
+  if (orphans.length) warn(`02-refs captures not listed in the web or PDF evidence table: ${orphans.join(', ')}`);
 
   const relevant = sites.sites.filter((s) => s.tasks.some((t) => contract.refTags.includes(t)));
   const vmap = new Map(visited.rows.map((row) => [visited.get(row, 'site').toLowerCase(), { status: visited.get(row, 'status').toLowerCase(), reason: visited.get(row, 'reason'), line: row.line }]));
