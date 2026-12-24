@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { clean, findTable, isEmpty, isFile, parseTables } from './lib.mjs';
+import { isThin } from './evidence.mjs';
 
 const groups = ['foundations', 'patterns', 'components', 'inputs', 'technologies'];
 const split = value => value.split(/[,\s]+/).filter(Boolean);
@@ -21,7 +22,7 @@ export function loadGuardrails(skill) {
   return rules;
 }
 
-export function readScope(md, topicKeys, rules, fail) {
+export function readScope(md, topicKeys, rules, fail, warn = () => {}) {
   const scope = new Map();
   const table = findTable(parseTables(md), ['rule_id', 'applicability', 'reason']);
   if (!table) {
@@ -37,10 +38,11 @@ export function readScope(md, topicKeys, rules, fail) {
     const ids = split(table.get(row, 'rule_id'));
     const value = table.get(row, 'applicability');
     const reason = table.get(row, 'reason');
-    if (!ids.length || isEmpty(reason) || !['design', 'runtime', 'no', 'exception', 'unknown'].includes(value)) {
+    if (!ids.length || isThin(reason) || !['design', 'runtime', 'no', 'exception', 'unknown'].includes(value)) {
       fail(`00-contract.md line ${row.line}: supply rule ids, applicability and a concrete reason`);
       continue;
     }
+    if (value === 'no' && ids.length > 60) warn(`00-contract.md line ${row.line}: one reason excludes ${ids.length} rules; group them by the reason that really applies`);
     for (const id of ids) {
       if (!rules.has(id) || scope.has(id)) { fail(`00-contract.md: unknown or duplicate guardrail ${id}`); continue; }
       const matches = rules.get(id).topics.some(topic => topics.has(topic));

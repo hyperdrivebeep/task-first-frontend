@@ -23,7 +23,7 @@
     { "name": "WAI-ARIA APG", "url": "https://www.w3.org/WAI/ARIA/apg", "category": "accessible interaction contracts", "tasks": ["a11y"], "access": "free" },
     { "name": "WCAG 2.2", "url": "https://www.w3.org/TR/WCAG22", "category": "accessibility standard", "tasks": ["a11y"], "access": "free" },
     { "name": "Radix Primitives", "url": "https://www.radix-ui.com", "category": "React primitives", "tasks": ["react-primitives", "a11y"], "access": "free" },
-    { "name": "React Aria", "url": "https://react-spectrum.adobe.com/react-aria", "category": "React primitives", "tasks": ["react-primitives", "a11y"], "access": "free" },
+    { "name": "React Aria", "url": "https://react-aria.adobe.com", "category": "React primitives", "tasks": ["react-primitives", "a11y"], "access": "free" },
     { "name": "Base UI", "url": "https://base-ui.com", "category": "React primitives", "tasks": ["react-primitives"], "access": "free" },
     { "name": "Headless UI", "url": "https://headlessui.com", "category": "unstyled accessible behavior", "tasks": ["react-primitives"], "access": "free" },
     { "name": "shadcn/ui", "url": "https://ui.shadcn.com", "category": "ownable component code", "tasks": ["react-primitives"], "access": "free" },
