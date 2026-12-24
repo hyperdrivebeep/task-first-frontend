@@ -9,6 +9,7 @@
 | S1 계약 | [SKILL.source.md](SKILL.source.md), [references/method.md](references/method.md) | 사람·여정·이상 상태·고정 케이스(1440/390)·상태 표를 `00-contract.md`에 쓴다 |
 | S4 시안 | [references/rules-components.md](references/rules-components.md)의 C-24(상자 중첩), [rules-foundations.md](references/rules-foundations.md)의 F-19·F-28 | 안티슬롭 AS-2·AS-4·AS-5의 근거 |
 | S5 판정 | [rules-foundations.md](references/rules-foundations.md), [rules-patterns.md](references/rules-patterns.md)는 항상. [rules-components.md](references/rules-components.md), [rules-inputs.md](references/rules-inputs.md), [rules-technologies.md](references/rules-technologies.md)는 화면에 그 요소가 있을 때. [standards-and-scope.md](references/standards-and-scope.md)는 단위·WCAG·N/A 판단 | `04-verdicts.md`에 rule ID별 PASS/FAIL/UNVERIFIED/N/A |
+| S1·S5·S6 | [rule-tests.md](rule-tests.md) | 규칙마다 언제 불합격인지, 재기·실행·검토 중 무엇으로 확인하는지 정한다. 이 스킬에서 새로 쓴 문서다 |
 | 근거 확인이 필요할 때만 | [references/coverage.md](references/coverage.md), [references/catalog/](references/catalog/) | 카탈로그는 증거 자료이며 규칙이 아니다. 통째로 읽어야 하면 S0의 분할 읽기 규칙을 따른다 |
 
 ## 모든 화면의 공통 규칙 43개

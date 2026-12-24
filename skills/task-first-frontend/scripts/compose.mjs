@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Renders provenance boards and before/alternative comparison images from the work folder,
 // so the images show exactly the regions declared in board.md. Needs ffmpeg on PATH.
-// Usage: node compose.mjs <work> [boards|compare|fidelity|all]
+// Usage: node compose.mjs <work> [boards|compare|fidelity|style|built|all]
 // Writes, next to every image, a <name>.json manifest (input files, sha256, crops, output sha256)
 // that gate.mjs checks: editing board.md or a source image without recomposing FAILs the gate.
 import fs from 'node:fs';
@@ -10,8 +10,8 @@ import { spawnSync } from 'node:child_process';
 import { isFile, sha256, parseTables, findTable, imageDims, findImage, parseGateBlock, kvList, parseCrop, cropFits, cropKey, boardAltImage } from './lib.mjs';
 
 const [workArg, what = 'all'] = process.argv.slice(2);
-if (!workArg || !['boards', 'compare', 'fidelity', 'all'].includes(what)) {
-  console.error('usage: node compose.mjs <work> [boards|compare|fidelity|all]');
+if (!workArg || !['boards', 'compare', 'fidelity', 'style', 'built', 'all'].includes(what)) {
+  console.error('usage: node compose.mjs <work> [boards|compare|fidelity|style|built|all]');
   process.exit(2);
 }
 const work = path.resolve(workArg);
@@ -46,10 +46,11 @@ function stripFilter(iL, cL, iR, cR, tag, pad) {
 }
 function stack(tags) { return tags.length === 1 ? `[${tags[0]}]null[out]` : `${tags.map((t) => `[${t}]`).join('')}vstack=inputs=${tags.length}[out]`; }
 
-function boards() {
+function boards(kind = 'board') {
   const md = path.join(work, '03-alts', 'boards', 'board.md');
   if (!isFile(md)) die('03-alts/boards/board.md missing');
-  const t = findTable(parseTables(fs.readFileSync(md, 'utf8')), ['alt', 'element', 'ref_file', 'ref_crop', 'alt_crop']);
+  const t = findTable(parseTables(fs.readFileSync(md, 'utf8')), ['alt', kind === 'style' ? 'style' : 'element', 'ref_file', 'ref_crop', 'alt_crop']);
+  if (!t && kind === 'style') { console.log('style: no style table in board.md'); return; }
   if (!t) die('board.md provenance table needs columns alt | element | ref_file | ref_crop | alt_crop');
   const byAlt = new Map();
   for (const row of t.rows) {
@@ -79,9 +80,9 @@ function boards() {
       const iR = inputs.length; inputs.push({ file: r.altFile, crop: r.ac });
       parts.push(stripFilter(iL, r.rc, iR, r.ac, k, pad).f);
     });
-    const out = path.join(work, '03-alts', 'boards', `board-${alt}.png`);
+    const out = path.join(work, '03-alts', 'boards', `${kind}-${alt}.png`);
     ffmpeg([...inputs.flatMap((i) => ['-i', i.file]), '-filter_complex', `${parts.join(';')};${stack(rows.map((_, k) => `s${k}`))}`, '-map', '[out]', '-frames:v', '1'], out);
-    writeManifest(out, 'board', inputs, { rows: rows.map((r) => ({ line: r.line, ref_file: r.refFile ? path.basename(r.refFile) : '자체 설계', ref_crop: cropKey(r.rc), alt_file: path.basename(r.altFile), alt_crop: cropKey(r.ac) })) });
+    writeManifest(out, kind, inputs, { rows: rows.map((r) => ({ line: r.line, ref_file: r.refFile ? path.basename(r.refFile) : '자체 설계', ref_crop: cropKey(r.rc), alt_file: path.basename(r.altFile), alt_crop: cropKey(r.ac) })) });
     console.log(`board ${rel(out)}: ${rows.length} row(s)`);
   }
 }
@@ -138,6 +139,22 @@ function fidelity() {
   }
 }
 
+// Selected alternative on the left, the implementation at the same width on the right.
+function built() {
+  const id = kv.selected_alt, screen = kv.compare_screen || screens[0];
+  if (!id) die('built: selected_alt is not set in 00-contract.md');
+  for (const w of widths) {
+    const alt = findImage(path.join(work, '03-alts'), `alt-${id}-${w}`), after = findImage(path.join(work, '05-after'), `after-${screen}-${w}`);
+    if (!alt || !after) die(`built ${w}: needs 03-alts/alt-${id}-${w} and 05-after/after-${screen}-${w}`);
+    const out = path.join(work, '05-after', `built-${w}.png`), view = (i, tag) => `[${i}:v]scale=-2:${FID_H},setsar=1${tag}`;
+    ffmpeg(['-i', alt, '-i', after, '-filter_complex', `${view(0, `,pad=iw+${GAP}:ih:0:0:white[l]`)};${view(1, '[r]')};[l][r]hstack[out]`, '-map', '[out]', '-frames:v', '1'], out);
+    writeManifest(out, 'built', [{ file: alt }, { file: after }], { screen, width: w });
+    console.log(`built ${rel(out)}`);
+  }
+}
+
 if (what === 'all' || what === 'boards') boards();
+if (what === 'all' || what === 'style') boards('style');
+if (what === 'built') built();
 if (what === 'all' || what === 'compare') compare();
 if (what === 'all' || what === 'fidelity') fidelity();

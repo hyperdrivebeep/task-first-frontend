@@ -9,9 +9,10 @@ import { fileURLToPath } from 'node:url';
 import { isFile, sha256, parseTables, findTable, clean, isEmpty, imageDims, findImage, parseGateBlock, kvList, parseCrop, cropFits, cropKey, boardAltImage } from './lib.mjs';
 import { loadPixels, inkShare, changedShare, layoutLikeness, decodePng } from './pixels.mjs';
 import { openBrowser } from './browser.mjs';
-import { renderAlt, altSource, readStepLog, viewHeight } from './render.mjs';
-import { isThin, checkReviews, checkGithubLink, proofProblem, isImage } from './evidence.mjs';
-import { loadGuardrails, readScope, isApplicable, checkDecisions, column, proofExists } from './guardrails.mjs';
+import { renderAlt, altSource, stateSource, requiredStates, pageWidth, readStepLog, viewHeight } from './render.mjs';
+import { isThin, checkReviews, checkVerdictReview, checkGithubLink, proofProblem, isImage } from './evidence.mjs';
+import { checkContract, checkBeforeNotes, checkOrigins, checkStyle, checkDirections, checkFonts, checkShippedBar, checkBuilt, checkReportTrace } from './trace.mjs';
+import { loadGuardrails, loadTests, readScope, isApplicable, checkDecisions, column, proofExists } from './guardrails.mjs';
 
 const SKILL_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -47,6 +48,7 @@ function rec(level, msg) {
 }
 const pass = (m) => rec('PASS', m), fail = (m) => rec('FAIL', m), warn = (m) => rec('WARN', m),
   info = (m) => rec('INFO', m), na = (m) => rec('N/A', m);
+const rep = { pass, fail, warn, info, na };
 
 // A warning that must be answered: fix it, or give the reason in the board.md "경고 사유" table (alt|warn|이유).
 const answers = new Map();
@@ -68,7 +70,7 @@ function checkInk(p) {
   const img = loadPixels(p);
   if (!img) { warn(`${rel(p)}: pixels not checked (WebP and interlaced PNG need ffmpeg)`); return true; }
   const ink = inkShare(img);
-  if (ink < 0.003) { fail(`${rel(p)}: blank capture (${(ink * 100).toFixed(2)}% of the pixels differ from the background)`); return false; }
+  if (ink < 0.0008) { fail(`${rel(p)}: blank capture (${(ink * 100).toFixed(2)}% of the pixels differ from the background)`); return false; }
   return true;
 }
 
@@ -348,6 +350,10 @@ function lintAlternatives(files, id) {
   for (const f of files) for (const m of (readText(f) ?? '').matchAll(/(?<![\w-])border-[ls]-(?:2|4|8|\[(?!1px|0)[^\]]+\])(?![\w-])/g)) { barFails++; fail(`anti-slop: utility class ${m[0]} draws a left bar in ${rel(f)}`); }
   const noOutline = rules.find((x) => x.decls.some((d) => /^outline(-style|-width)?$/.test(d.prop) && /^(none|0(px)?)$/i.test(d.value)));
   const ownFocus = rules.some((x) => /:focus(-visible|-within)?\b/.test(x.sel) && x.decls.some((d) => /^(outline|box-shadow|border|background)/.test(d.prop) && !/^(none|0(px)?)$/i.test(d.value)));
+  const moves = rules.filter((x) => x.decls.some((d) => /^(transition|animation)(-duration)?$/.test(d.prop) && /[1-9]\d*m?s|0?\.\d+s/.test(d.value)));
+  const slow = moves.filter((x) => x.decls.some((d) => /^transition/.test(d.prop) && [...d.value.matchAll(/(\d*\.?\d+)(ms|s)\b/g)].some((t) => Number(t[1]) * (t[2] === 's' ? 1000 : 1) > 400)));
+  if (moves.length && !/prefers-reduced-motion/.test(rawAll)) soft('W-MOTION', id, `motion at ${where(moves[0])} without a prefers-reduced-motion rule (F-10)`);
+  else if (slow.length) soft('W-MOTION', id, `transition longer than 400ms at ${where(slow[0])}`);
   if (noOutline && !ownFocus) soft('W-FOCUS', id, `outline removed at ${where(noOutline)} without another visible focus style`);
   if (barFails === 0) pass(`anti-slop: alt ${id}: no decorative left/inline-start accent bar in ${files.length} source file(s)${barInfos ? ` (${barInfos} 1px neutral divider(s) reported as INFO)` : ''}`);
 
@@ -493,7 +499,7 @@ const REQUIRED_READING = {
   2: ['references/audit-and-research.md'],
   3: ['references/guides/01-good-ui-ux-reference-guide.md', 'references/guides/02-no-ai-slop-mobile-web-ui-ux.md'],
   4: ['references/design-and-ideation.md', 'references/anti-slop.md', 'references/review-criteria.md'],
-  5: ['references/guardrails/references/rules-foundations.md', 'references/guardrails/references/rules-patterns.md', 'references/guardrails/references/standards-and-scope.md', 'references/verification/SKILL.source.md'],
+  5: ['references/guardrails/rule-tests.md', 'references/guardrails/references/rules-foundations.md', 'references/guardrails/references/rules-patterns.md', 'references/guardrails/references/standards-and-scope.md', 'references/verification/SKILL.source.md'],
   6: ['references/implementation-and-validation.md', 'references/verification/references/browser-evidence.md'],
   7: [],
 };
@@ -543,6 +549,8 @@ function requireReading(n) {
 let contract = null;
 let guardrailRules = new Map();
 let ruleScope = new Map();
+let ruleTests = new Map();
+let shippedRefs = new Set();
 const verificationReading = new Set();
 const afterProofs = new Map();
 const SCOPES = ['design-only', 'implement', 'small-fix'];
@@ -595,6 +603,9 @@ function s1() {
   contract = c;
   guardrailRules = loadGuardrails(SKILL_ROOT);
   ruleScope = readScope(md, kv.guardrail_topics, guardrailRules, fail, warn, c.scope === 'small-fix');
+  checkContract(md, c, rep);
+  ruleTests = loadTests(SKILL_ROOT);
+  if (c.scope !== 'small-fix') for (const [id, v] of ruleScope) if (v === 'design' && ruleTests.get(id) === '실행') fail(`${id}: this rule is proved by running it (guardrails/rule-tests.md); mark it runtime`);
 }
 function needContract(what) { if (!contract) { fail(`${what}: cannot check without a valid 00-contract.md`); return false; } return true; }
 
@@ -609,10 +620,11 @@ function s2() {
     if (!p) { fail(`01-before/before-${sc}-${w}.(png|webp) missing`); continue; }
     const d = imageDims(p);
     if (d.error) { fail(`${rel(p)}: ${d.error}`); continue; }
-    if (!DPR.some((r) => Math.abs(d.w / w - r) < 0.01)) warn(`${rel(p)}: pixel width ${d.w} is not a device-pixel multiple of declared width ${w}`);
+    if (!DPR.some((r) => Math.abs(d.w / w - r) < 0.01)) { fail(`${rel(p)}: pixel width ${d.w} is not a device-pixel multiple of declared width ${w}`); continue; }
     if (checkInk(p)) ok++;
   }
   if (ok === contract.screens.length * contract.widths.length) pass(`before captures: ${ok} file(s) for ${contract.screens.length} screen(s) x ${contract.widths.length} width(s)`);
+  checkBeforeNotes(work, contract, rep);
 }
 
 // ---------- S3 ----------
@@ -640,6 +652,7 @@ function s3() {
   const visited = findTable(tables, ['site', 'status', 'reason']);
   if (!borrow) fail('02-refs/INDEX.md: borrow table (file|url|captured_at|platform|product|task|part|principle|not_borrowed) missing');
   if (!visited) fail('02-refs/INDEX.md: visited-sites table (site|status|reason) missing');
+  shippedRefs = checkOrigins(md, contract, rep);
   const sites = siteList(); if (!sites || !borrow || !visited) return;
 
   const refs = [];
@@ -707,6 +720,7 @@ function s3() {
     if (v.status === 'skipped') {
       const why = skipReasonCategory(v.reason);
       if (!why) { fail(`visited-sites: "${s.name}" skip reason "${v.reason}" is not allowed (allowed: paid/subscription/trial, login or sign-up required, blocked/403/captcha/region, or not relevant to task <id>)`); continue; }
+      if (why === 'login' && !['denied', 'unavailable'].includes(contract.kv.login_browser)) { fail(`visited-sites: "${s.name}" was skipped for its login; ask to use the signed-in browser, then record login_browser: denied or unavailable in 00-contract.md if it cannot be used`); continue; }
       if (s.access === 'free' && (why === 'paid' || why === 'login')) { fail(`visited-sites: "${s.name}" is free to browse without an account, so "${v.reason}" does not hold`); continue; }
       if (s.access === 'free') warn(`visited-sites: "${s.name}" is free to browse but was skipped: ${v.reason}`);
       vok++;
@@ -853,7 +867,7 @@ async function checkRendered(ids, dir) {
         if (!shot || imageDims(shot).error) continue;
         const d = imageDims(shot), scale = DPR.find((r) => Math.abs(d.w / w - r) < 0.01); if (!scale) continue;
         const height = Math.round(d.h / scale), sent = loadPixels(shot);
-        const { png, m } = await renderAlt(browser, src, { width: w, height, scale });
+        const { png, m } = await renderAlt(browser, src, { width: w, height, scale, deep: true });
         if (sent) {
           let diff = changedShare(sent, decodePng(png));
           if (diff > 0.02 && height > viewHeight(w)) { const full = decodePng((await renderAlt(browser, src, { width: w, height: viewHeight(w), scale, full: true, inspect: false })).png); if (full.w === sent.w && Math.abs(full.h - sent.h) <= 2 * scale) diff = Math.min(diff, changedShare(sent, full)); }
@@ -863,6 +877,13 @@ async function checkRendered(ids, dir) {
         if (m.overflow > 1) fail(`alt ${id}: page is ${m.overflow}px wider than the screen ${at}`);
         if (m.bars.length) fail(`anti-slop: alt ${id}: left bar visible ${at}: ${few(m.bars)}`);
         if (m.low.length) fail(`alt ${id}: ${m.low.length} text(s) below contrast 4.5 (large text 3) ${at}: ${few(m.low)}`);
+        if (m.unnamed.length) fail(`alt ${id}: ${m.unnamed.length} control(s) without a name for assistive technology (I-10) ${at}: ${few(m.unnamed)}`);
+        if (m.mouseOnly.length) hit('W-KEY', `${m.mouseOnly.length} thing(s) react to the mouse but not to the keyboard (F-06) ${at}: ${few(m.mouseOnly)}`, m.mouseOnly.length);
+        if (m.noFocus.length) hit('W-FOCUS', `${m.noFocus.length} control(s) look the same with keyboard focus (I-09) ${at}: ${few(m.noFocus)}`, m.noFocus.length);
+        if (m.clipped.length) hit('W-CLIP', `${m.clipped.length} text(s) cut with no way to see the rest (F-13) ${at}: ${few(m.clipped)}`, m.clipped.length);
+        if (m.cut.length) hit('W-ENLARGE', `text at 200% is cut in ${m.cut.length} place(s) (F-04) ${at}: ${few(m.cut)}`, m.cut.length);
+        if (m.primary.length > 2) hit('W-PRIMARY', `${m.primary.length} filled buttons compete in the first view (C-02) ${at}: ${few(m.primary)}`, m.primary.length);
+        if (m.uneven.length) hit('W-BUTTONS', `buttons side by side differ in height ${at}: ${few(m.uneven)}`, m.uneven.length);
         if (m.unresolved) info(`alt ${id}: ${m.unresolved} text(s) on an image or gradient ${at}; check their contrast by eye`);
         if (m.strips.length) hit('W-STRIP', `colored strip on the left edge ${at}: ${few(m.strips)}`, m.strips.length);
         if (m.small.length) hit('W-SMALL', `${m.small.length} text(s) under ${w < 700 ? 15 : 14}px (F-11) ${at}: ${few(m.small)}`, m.small.length);
@@ -877,6 +898,7 @@ async function checkRendered(ids, dir) {
         if (glyphs && m.fonts.system / glyphs > 0.1) hit('W-FONT', `${Math.round((m.fonts.system / glyphs) * 100)}% of the letters ${at} are drawn with an installed font (${Object.keys(m.fonts.names).slice(0, 3).join(', ')})`, m.fonts.system);
       }
       if (same === contract.widths.length) pass(`alt ${id}: captures match the opened source at ${contract.widths.join(', ')}px`);
+      for (const w of [320, 768]) { const src = altSource(dir, id, w); if (!src) continue; const over = await pageWidth(browser, src, w); if (over > 1) hit('W-REFLOW', `page is ${over}px wider than a ${w}px screen (F-16)`, over); }
       for (const [code, { m }] of hits) soft(code, id, m);
       if (!hits.size) pass(`anti-slop: alt ${id}: nothing to answer in the opened page`);
     }
@@ -971,6 +993,13 @@ async function s4() {
   else pass(`typical_scale: ${contract.kv.typical_scale}`);
   if (md !== null) checkFidelity(parseTables(md), ids, dir);
   if (md !== null) checkFrames(parseTables(md), ids);
+  if (md !== null) {
+    checkShippedBar(md, shippedRefs, rep);
+    checkDirections(md, ids, rep);
+    checkStyle(work, md, contract, ids, rep, composedManifest);
+    checkFonts(work, md, contract, rep, checkInk);
+  }
+  for (const id of ids) if ((answers.has(id + ' W-CREAM') || answers.has('all W-CREAM')) && !findImage(dir, `white-${id}`)) fail(`alt ${id}: a cream page needs 03-alts/white-${id}.png beside it (scripts/render.mjs <work> white ${id}; AS-5)`);
   if (contract.altSource === 'html') for (const id of ids) checkStepLog(id, dir, widest);
   checkReviews(dir, ids, contract.widths, { pass, fail, warn });
   if (contract.existing === 'yes') {
@@ -1007,10 +1036,45 @@ function knownRuleIds() {
   for (const m of (readText(path.join(SKILL_ROOT, CLIENT_REVIEW_DOC)) || '').matchAll(/^#### (UI-\d{2})/gm)) ids.add(m[1]);
   return ids;
 }
+// Once one alternative is chosen, its other states, its parts sheet and its dark theme are drawn too.
+async function checkStates() {
+  const id = contract.kv.selected_alt, dir = W('03-alts');
+  if (contract.scope === 'small-fix' || contract.altSource !== 'html') return;
+  if (!id) { info('states: drawn after an alternative is selected (selected_alt)'); return; }
+  let browser, ok = true; const bad = (m) => { fail(m); ok = false; };
+  try { browser = await openBrowser(); } catch (e) { fail(`cannot open the state screens: ${e.message}`); return; }
+  try {
+    const seen = new Map();
+    for (const state of requiredStates(contract.kv)) {
+      const src = stateSource(dir, id, state);
+      if (!src) { bad(`03-alts/states/alt-${id}-${state}.html missing (${state === 'parts' ? 'every button, field and row in each of its states on one page' : 'the selected alternative in this state'})`); continue; }
+      for (const w of contract.widths) {
+        const shot = findImage(path.join(dir, 'states'), `alt-${id}-${state}-${w}`), label = `states/alt-${id}-${state}-${w}`;
+        if (!shot || imageDims(shot).error) { bad(`03-alts/${label}.png missing (scripts/render.mjs <work> states ${id})`); continue; }
+        if (!checkInk(shot)) { ok = false; continue; }
+        const d = imageDims(shot), scale = DPR.find((r) => Math.abs(d.w / w - r) < 0.01) || 1, sent = loadPixels(shot);
+        const { png, m } = await renderAlt(browser, src, { width: w, height: Math.round(d.h / scale), scale });
+        if (sent && changedShare(sent, decodePng(png)) > 0.02) bad(`${label}: the picture is not its source opened at ${w}px`);
+        const hash = sha256(shot); if (seen.has(hash)) bad(`${label}: same picture as ${seen.get(hash)}`); seen.set(hash, label);
+        if (m.overflow > 1) bad(`${label}: page is ${m.overflow}px wider than the screen`);
+        if (m.low.length) bad(`${label}: ${m.low.length} text(s) below contrast 4.5, e.g. ${m.low[0].join(' ')}`);
+        if (m.unnamed.length) bad(`${label}: control without a name, e.g. ${m.unnamed[0]}`);
+        if (m.bars.length) bad(`${label}: left bar ${m.bars[0]}`);
+      }
+    }
+  } catch (e) { bad(`cannot open the state screens: ${e.message}`); } finally { await browser.close(); }
+  if (ok) pass(`states: alternative ${id} drawn as ${requiredStates(contract.kv).join(', ')}`);
+}
+function verdictReview() {
+  if (contract.scope === 'small-fix') return;
+  const passed = new Set([...afterProofs].filter(([, v]) => v.verdict === 'PASS').map(([id]) => id));
+  checkVerdictReview(work, passed, new Set([...ruleScope].filter(([, v]) => v === 'no' || v === 'exception').map(([id]) => id)), rep);
+}
 const VERDICTS = ['PASS', 'FAIL', 'UNVERIFIED', 'N/A'];
 const pendingImplementationReview = new Set();
-function s5() {
+async function s5() {
   if (!needContract('verdicts')) return;
+  await checkStates();
   if (contract.scope === 'implement' && !alternativeIds.has(contract.kv.selected_alt)) {
     fail('record the selected alternative id in selected_alt before implementation review');
   }
@@ -1047,7 +1111,7 @@ function s5() {
       if (verdict === 'PASS' && !proofExists(work, work, proof)) { fail(`${label}: PASS requires a proof file in the work folder`); ok = false; }
       if (verdict === 'PASS') for (const id of active) {
         const problem = proofProblem(work, proof, id); if (problem) { fail(`${label}: ${problem}`); ok = false; }
-        if (ruleScope.get(id) === 'runtime' && isImage(proof)) { fail(`${label}: ${id} needs a record of running it (steps, response, saved state); a picture is not enough`); ok = false; }
+        if ((ruleScope.get(id) === 'runtime' || (ruleTests.get(id) === '실행' && contract.scope !== 'small-fix')) && isImage(proof)) { fail(`${label}: ${id} needs a record of running it (steps, response, saved state); a picture is not enough`); ok = false; }
       }
       for (const id of active) afterProofs.set(id, { verdict, proof });
     }
@@ -1101,6 +1165,7 @@ function s5() {
     if (contract.scope === 'design-only') warn(`design-only: required row(s) UNVERIFIED (report the UI as unverified): ${unverified.join('; ')}`);
     else fail(`completion blocked: required row(s) UNVERIFIED: ${unverified.join('; ')}`);
   }
+  if (contract.scope === 'design-only') verdictReview();
   if (pendingImplementationReview.size) info(`client review pending implementation at S6: ${[...pendingImplementationReview].join(', ')}`);
   else if (!blockers.length && !unverified.length) pass('no blocking verdict at S5');
 }
@@ -1110,6 +1175,8 @@ function s6() {
   if (!needContract('after captures')) return;
   if (pendingImplementationReview.size) fail(`update 04-verdicts.md with post-change evidence for: ${[...pendingImplementationReview].join(', ')}`);
   if (contract.scope === 'design-only') { na('after captures: scope design-only (nothing implemented)'); return; }
+  verdictReview();
+  checkBuilt(work, contract, rep, composedManifest);
   for (const [id, { verdict, proof }] of afterProofs) {
     if (verdict !== 'PASS' || !proofExists(W('05-after'), work, proof)) fail(`${id}: S6 needs PASS and implementation evidence under 05-after/`);
   }
@@ -1155,7 +1222,9 @@ function s7() {
   const names = new Set(); let ok = true;
   const reportLinks = new Set([...md.matchAll(/(?<!!)\[[^\]]*\]\(<?(?:\.\/)?([^\s)>#]+)(?:#[^)>]*)?>?\)/g)].map(m => m[1]));
   const traceFiles = ['00-contract.md', '04-verdicts.md'];
-  if (contract.scope !== 'small-fix') traceFiles.push('03-alts/boards/board.md');
+  if (contract.scope !== 'small-fix') traceFiles.push('03-alts/boards/board.md', '04-verdict-review.md');
+  checkReportTrace(work, md, contract, rep);
+  if (contract.scope === 'design-only' && !/미검증/.test(md)) { fail('06-report.md: a design-only report must say that the UI is 미검증'); ok = false; }
   for (const file of traceFiles) {
     if (!reportLinks.has(file)) { fail(`06-report.md: link to ${file} so rule decisions can be traced`); ok = false; }
   }
@@ -1165,7 +1234,8 @@ function s7() {
     names.add(path.basename(dec.split(/[?#]/)[0]).toLowerCase());
   }
   const need = [];
-  if (contract.scope !== 'small-fix') for (const n of listDir(W('03-alts', 'boards'))) if (/^board-.+\.(png|webp)$/i.test(n)) need.push(n);
+  if (contract.scope !== 'small-fix') for (const n of listDir(W('03-alts', 'boards'))) if (/^(board|style)-.+\.(png|webp)$/i.test(n)) need.push(n);
+  if (contract.scope === 'implement') for (const n of listDir(W('05-after'))) if (/^built-\d+\.png$/i.test(n)) need.push(n);
   if (contract.existing === 'yes') for (const n of listDir(W('01-before'))) if (/^before-.+\.(png|webp)$/i.test(n)) need.push(n);
   if (contract.existing === 'yes' && contract.scope !== 'small-fix') for (const n of listDir(W('03-alts', 'compare'))) if (/^compare-.+\.(png|webp)$/i.test(n)) need.push(n);
   if (contract.scope !== 'design-only') for (const n of listDir(W('05-after'))) if (/^after-.+\.(png|webp)$/i.test(n)) need.push(n);

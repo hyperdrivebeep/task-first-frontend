@@ -8,7 +8,7 @@ import test from 'node:test';
 import { COMMON_RULES } from '../skills/task-first-frontend/scripts/guardrails.mjs';
 import { findChrome } from '../skills/task-first-frontend/scripts/browser.mjs';
 import { decodePng } from '../skills/task-first-frontend/scripts/pixels.mjs';
-import { boardText, check, edit, encodePng, fixture, picture, refs, review, run } from './helpers.mjs';
+import { DOCS, TRACE, boardText, check, edit, encodePng, fixture, picture, refs, review, run, verdictReview } from './helpers.mjs';
 
 const ready = findChrome() && spawnSync('ffmpeg', ['-version']).status === 0;
 const read = (w, f) => fs.readFileSync(path.join(w, f), 'utf8');
@@ -26,17 +26,23 @@ const ALTS = {
 };
 let base;
 function buildBase(t) {
-  const w = fixture(t, { review: 'none', reason: 'Design only', common: true });
+  const w = fixture(t, { review: 'none', reason: 'Design only', common: true, keys: ['style_source: library'] });
   edit(w, '00-contract.md', 'widths: 320', 'widths: 1440, 390');
   edit(w, '00-contract.md', 'scope: small-fix', 'scope: design-only\nalternatives: 2\nalternatives_reason: 두 안만 비교\ntypical_scale: 주문 4건');
   edit(w, '00-contract.md', 'ref_tags: screens', 'ref_tags: paywall');
-  fs.rmSync(path.join(w, '01-before'), { recursive: true });
+  fs.rmSync(path.join(w, '01-before/before-form-320.png'));
   for (const [i, [x, h]] of [[1440, 900], [390, 844]].entries()) write(w, `01-before/before-form-${x}.png`, picture(x, h, 30 + i));
   refs(w, 1440, 900);
+  const candidates = { a: [0, 1, 2], b: [1, 2, 3] };
+  for (const [i, id] of ['a', 'b'].entries()) write(w, `02-refs/pdf-${id}.png`, picture(1440, 900, 40 + i));
+  fs.appendFileSync(path.join(w, '02-refs/INDEX.md'), ['', '', '| alt | 파일명 | PDF 쪽 | 채택 | 이유 |', '| --- | --- | --- | --- | --- |', ...Object.entries(candidates).flatMap(([id, n]) => n.map((d, k) => `| ${id} | ${DOCS[d]} | ${d + 2} | ${k ? '아니요' : '예'} | ${k ? '사진 위주라 업무 화면과 멀다' : '큰 숫자와 짧은 말의 대비가 맞는다'} |`)),
+    '', '| 파일명 | PDF 쪽 | 캡처 파일 | 관찰 | 적용할 시안 요소 |', '| --- | --- | --- | --- | --- |', ...Object.entries(candidates).map(([id, [d]]) => `| ${DOCS[d]} | ${d + 2} | pdf-${id}.png | 큰 숫자 옆에 짧은 설명 | 제목과 건수 |`)].join('\n'));
   for (const [id, [extra, parts]] of Object.entries(ALTS)) for (let n = 1; n <= parts.length; n++) { write(w, `03-alts/alt-${id}.html`, page(extra, parts.slice(0, n))); run('render.mjs', w, 'step', id, n); }
   // the fixture draws its sections in one go, so give the log the pace of real work
   write(w, '03-alts/steps/log.json', JSON.stringify(JSON.parse(read(w, '03-alts/steps/log.json')).map((e, i) => ({ ...e, at: new Date(Date.UTC(2026, 10, 25, 1, i * 5)).toISOString() }))));
-  write(w, '03-alts/boards/board.md', boardText(['a', 'b'], [`| ${COMMON_RULES.join(', ')} | all | 첫 화면 맨 위에 처리할 주문을 둔다 |`], '| alt | warn | 이유 |\n| --- | --- | --- |\n| all | W-FONT | 시험용 페이지라 글꼴 파일을 싣지 않는다 |'));
+  write(w, '03-alts/boards/board.md', boardText(['a', 'b'], [`| ${COMMON_RULES.join(', ')} | all | 첫 화면 맨 위에 처리할 주문을 둔다 |`], [`| alt | warn | 이유 |\n| --- | --- | --- |\n| all | W-FONT | 시험용 페이지라 글꼴 파일을 싣지 않는다 |`, '', '| alt | style | ref_file | ref_crop | alt_crop | 가져온 것 | 바꾼 것 |', '| --- | --- | --- | --- | --- | --- | --- |',
+    ...['a', 'b'].flatMap((id) => ['색', '글꼴', '숫자'].map((k, n) => `| ${id} | ${k} | pdf-${id}.png | ${n * 40},0,200,120 | 0,${n * 40},200,120 | ${k}의 대비를 가져옴 | 채도를 낮춤 |`)), '', '| 후보 | 비교 이미지 | 고른 이유 |', '| --- | --- | --- |', '| Gothic A | font-1.png | 작은 글자가 또렷하다 |', '| Gothic B | font-2.png | 숫자 폭이 들쭉날쭉해 뺐다 |'].join('\n')));
+  for (const n of [1, 2]) write(w, `03-alts/font-${n}.png`, picture(900, 300, 50 + n));
   run('render.mjs', w, 'final'); run('compose.mjs', w, 'all'); review(w);
   return w;
 }
@@ -71,7 +77,30 @@ const S4 = {
   'blank reference': [(w) => write(w, '02-refs/ref-1.png', blank(1440, 900)), /ref-1\.png: blank capture/],
   'reference visited in the future': [(w) => edit(w, '02-refs/INDEX.md', '2026-11-25', '2099-01-01'), /2099-01-01 is not a past date/],
   'reference without a lesson': [(w) => edit(w, '02-refs/INDEX.md', 'hierarchy of totals', 'x'), /placeholder text in principle/],
-  'free site skipped as paid': [(w) => { edit(w, '00-contract.md', 'ref_tags: paywall', 'ref_tags: paywall, principles'); fs.appendFileSync(path.join(w, '02-refs/INDEX.md'), '\n| NN/g | skipped | 유료 |'); }, /"NN\/g" is free to browse/],
+  'free site skipped as paid': [(w) => { edit(w, '00-contract.md', 'ref_tags: paywall', 'ref_tags: paywall, principles'); edit(w, '02-refs/INDEX.md', '| ScreensDesign | visited | fixture |', '| ScreensDesign | visited | fixture |\n| NN/g | skipped | 유료 |'); }, /"NN\/g" is free to browse/],
+  'button without a name': [(w) => body(w, '<button style="width:48px;height:48px"></button>'), /control\(s\) without a name/],
+  'row that only a mouse can open': [(w) => body(w, '<div style="cursor:pointer;padding:12px">주문 열기</div>'), /FAIL W-KEY/],
+  'focus that cannot be seen': [(w) => css(w, 'button:focus{outline:0}button:focus-visible{outline:0 solid red}'), /FAIL W-FOCUS .*look the same/],
+  'text cut without a way to read it': [(w) => body(w, '<p style="width:120px;overflow:hidden;white-space:nowrap">아주 긴 상품 이름이 여기에서 잘려 보이지 않는다</p>'), /FAIL W-CLIP/],
+  'box that cuts enlarged text': [(w) => body(w, '<div style="height:28px;overflow:hidden"><span>배송 준비 중인 주문</span></div>'), /FAIL W-ENLARGE/],
+  'page wider than a small phone': [(w) => body(w, '<div style="width:340px;height:20px;background:#eee"></div>'), /FAIL W-REFLOW .*320px/],
+  'three main buttons': [(w) => body(w, '<p><button>저장</button> <button>보내기</button> <button>삭제</button></p>'), /FAIL W-PRIMARY/],
+  'uneven buttons side by side': [(w) => body(w, '<p><button>저장</button> <button style="padding:20px">보내기</button></p>'), /FAIL W-BUTTONS/],
+  'motion that ignores reduced motion': [(w) => css(w, 'button{transition:background 200ms}'), /FAIL W-MOTION/],
+  'cream page never compared with white': [(w) => { css(w, 'body{background:#f4f1ea}'); edit(w, '03-alts/boards/board.md', '| all | W-FONT |', '| all | W-CREAM | 종이 상품을 파는 브랜드의 기존 바탕색이다 |\n| all | W-FONT |'); }, /needs 03-alts\/white-a\.png/],
+  'no company document compared': [(w) => edit(w, '02-refs/INDEX.md', '| alt | 파일명 |', '| alt | 이름 |'), /style candidate table/],
+  'too few company documents': [(w) => edit(w, '02-refs/INDEX.md', new RegExp('^\\| a \\| ' + DOCS[2] + '.*\\n', 'm'), ''), /alternative a compared 2 document/],
+  'company document that does not exist': [(w) => edit(w, '02-refs/INDEX.md', '| a | ' + DOCS[2], '| a | 999 – Imagined Deck.pdf'), /not in the document library/],
+  'look without a number style': [(w) => edit(w, '03-alts/boards/board.md', /^\| a \| 숫자 \|.*\n/m, ''), /alternative a has no style row for 숫자/],
+  'style board not remade': [(w) => edit(w, '03-alts/boards/board.md', '| a | 색 | pdf-a.png | 0,0,200,120', '| a | 색 | pdf-a.png | 0,0,220,120'), /style-a\.png: made from other rows/],
+  'one font, no comparison': [(w) => edit(w, '03-alts/boards/board.md', /^\| Gothic B.*\n?/m, ''), /at least 2 candidates/],
+  'alternative without its tradeoff': [(w) => edit(w, '03-alts/boards/board.md', /(\| a \| 급한 주문을 놓침 \| 먼저 할 일이 보임 \|)[^|]+/, '$1 x '), /a needs a real 비용과 위험/],
+  'concept used as the quality bar': [(w) => edit(w, '02-refs/INDEX.md', 'brand | shipped', 'brand | concept'), /not marked shipped/],
+  'signed-in site skipped without asking': [(w) => { edit(w, '00-contract.md', 'ref_tags: paywall', 'ref_tags: paywall, screens'); edit(w, '02-refs/INDEX.md', '| ScreensDesign | visited | fixture |', ['| ScreensDesign | visited | fixture |', ...['Mobbin', 'Refero', 'Pttrns', 'Nicelydone'].map((s) => `| ${s} | skipped | 로그인 필요 |`)].join('\n')); }, /"Mobbin" was skipped for its login; ask/],
+  'task without a finish line': [(w) => edit(w, '00-contract.md', '먼저 처리할 주문을 말한다', 'x'), /T1 needs a real 완료 조건/],
+  'error state left out': [(w) => edit(w, '00-contract.md', 'states: loading, empty, error, long', 'states: loading, empty, long'), /states omits error/],
+  'state without a next step': [(w) => edit(w, '00-contract.md', '| 다시 불러오기 |', '| x |'), /error needs a real 다음 행동/],
+  'before screens without observations': [(w) => fs.rmSync(path.join(w, '01-before/notes.md')), /notes\.md: table 화면/],
   'no outside review': [(w) => fs.rmSync(path.join(w, '03-alts/reviews'), { recursive: true }), /0 review\(s\); need 2 fresh reviewers/],
   'review of an older picture': [(w) => edit(w, '03-alts/reviews/review-first.md', /(alt-a-1440\.png \| )\w+/, '$1' + '0'.repeat(64)), /did not review the current alt-a-1440\.png/],
   'second review copied from the first': [(w) => write(w, '03-alts/reviews/review-second.md', read(w, '03-alts/reviews/review-first.md').replace('reviewer: first', 'reviewer: second')), /same evidence text as/],
@@ -86,6 +115,29 @@ test('S4 cases that used to pass', { skip: ready ? false : 'needs Chrome and ffm
     const w = fs.mkdtempSync(path.join(os.tmpdir(), 'task-first-slop-test-')); t2.after(() => fs.rmSync(w, { recursive: true, force: true }));
     fs.cpSync(base, w, { recursive: true }); spoil(w); check(w, 4, failure);
   });
+});
+
+test('a chosen design passes S7 with its states, parts and a second reader, and fails without them', { skip: ready ? false : 'needs Chrome and ffmpeg' }, async (t) => {
+  const w = buildBase(t);
+  edit(w, '00-contract.md', 'scope: design-only', 'scope: design-only\nselected_alt: a');
+  check(w, 5, /states\/alt-a-loading\.html missing/);
+  const states = { loading: '<h1>주문을 불러오는 중입니다</h1><p>잠시만 기다려 주세요.</p>', empty: '<h1>처리할 주문이 없습니다</h1><p><button>지난 주문 보기</button></p>', error: '<h1>주문을 불러오지 못했습니다</h1><p>인터넷 연결이 끊겼습니다.</p><p><button>다시 불러오기</button></p>', long: '<h1>주문 1건</h1><p>손으로 깎은 호두나무 다리 네 개가 달린 아주 긴 이름의 거실용 원목 의자</p>', parts: '<h1>버튼과 줄</h1><p><button>평소</button></p><p><button disabled style="background:#555">잠김</button></p>' + LIST };
+  for (const [k, html] of Object.entries(states)) write(w, `03-alts/states/alt-a-${k}.html`, page('', [html]));
+  run('render.mjs', w, 'states', 'a');
+  check(w, 5, /04-verdict-review\.md missing/);
+  verdictReview(w);
+  check(w, 5);
+  edit(w, '04-verdict-review.md', '| F-03 | 동의 |', '| F-03 | 반대 |');
+  check(w, 5, /disagrees on F-03/);
+  edit(w, '04-verdict-review.md', '| F-03 | 반대 |', '| F-03 | 동의 |');
+  write(w, '03-alts/states/alt-a-empty-390.png', fs.readFileSync(path.join(w, '03-alts/states/alt-a-error-390.png')));
+  check(w, 5, /alt-a-empty-390: the picture is not its source|same picture as/);
+  run('render.mjs', w, 'states', 'a');
+  const shots = [...['a', 'b'].flatMap((id) => [`03-alts/boards/board-${id}.png`, `03-alts/boards/style-${id}.png`, ...[1440, 390].map((x) => `03-alts/compare/compare-${id}-${x}.png`)]), ...[1440, 390].map((x) => `01-before/before-form-${x}.png`)];
+  write(w, '06-report.md', ['[a](00-contract.md) [b](04-verdicts.md) [c](03-alts/boards/board.md) [d](04-verdict-review.md) https://github.com/example/example/pull/1', 'UI는 미검증이다.', ...shots.map((s) => `![x](${s})`), ...TRACE, '', 'RESULT: PASS (S0..S6)'].join('\n'));
+  check(w, 7);
+  edit(w, '06-report.md', /^\| C-01.*\n/m, '');
+  check(w, 7, /change table/);
 });
 
 const small = (t) => fixture(t, { review: 'none', reason: 'Button color only' });
