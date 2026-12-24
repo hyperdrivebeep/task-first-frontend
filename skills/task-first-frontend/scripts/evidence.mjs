@@ -11,7 +11,7 @@ export function isThin(value, min = 4) {
   return t.length < min || FILLER.test(t) || new Set(t).size < Math.min(3, min);
 }
 
-export const REVIEW_CRITERIA = { 'R-1': '첫눈에 할 일', 'R-2': '기준 화면 수준', 'R-3': '실제 데이터', 'R-4': '한 제품', 'R-5': '기본값 티', 'R-6': '반복 업무' };
+export const REVIEW_CRITERIA = { 'R-1': '첫눈에 할 일', 'R-2': '기준 화면 수준', 'R-3': '실제 데이터', 'R-4': '한 제품', 'R-5': '기본값 티', 'R-6': '반복 업무', 'R-7': '분위기의 근거' };
 const SEVERITY = ['P0', 'P1', 'P2', 'P3'];
 export function reviewImages(dir, ids, widths) { return [...ids].flatMap((id) => widths.map((w) => findImage(dir, `alt-${id}-${w}`))).filter(Boolean); }
 
@@ -64,6 +64,29 @@ export function checkReviews(dir, ids, widths, { pass, fail, warn }) {
     if (low.length || mean < 3) fail(`reviews: alternative ${id} averages ${mean.toFixed(1)} (need 3.0)${low.length ? ' and scores below 2 on ' + low.join(', ') : ''}`);
     else if (valid >= need) pass(`reviews: alternative ${id} averages ${mean.toFixed(1)} from ${valid} reviewer(s)`);
   }
+}
+
+// A second reader goes over the verdicts and over every rule left out. groups: a row may hold several ids.
+export function checkVerdictReview(work, passed, excluded, { pass, fail }) {
+  const file = path.join(work, '04-verdict-review.md');
+  if (!isFile(file)) { fail('04-verdict-review.md missing: a reader who did not make this checks the verdicts (scripts/review-sheet.mjs <work> <name> verdicts)'); return; }
+  const md = fs.readFileSync(file, 'utf8'), kv = parseGateBlock(md) || {}; let ok = true; const bad = (m) => { fail('04-verdict-review.md: ' + m); ok = false; };
+  if (isThin(kv.reviewer, 2) || !(kv.kind === 'human' || (kv.kind === 'agent' && kv.context === 'fresh'))) bad('needs reviewer and kind: human, or kind: agent with context: fresh');
+  for (const [k, f] of [['contract_sha256', '00-contract.md'], ['verdicts_sha256', '04-verdicts.md']]) if (kv[k] !== sha256(path.join(work, f))) bad(f + ' changed after this review; review again');
+  const seen = new Set(), said = new Map(), found = parseTables(md).map((x) => findTable([x], ['rule_id', '의견', '본 것'])).filter(Boolean);
+  if (!found.length) bad('table rule_id | 의견 | 본 것 missing');
+  for (const t of found) for (const row of t.rows) {
+    const ids = t.get(row, 'rule_id').split(/[,\s]+/).filter(Boolean), view = t.get(row, '의견'), what = t.get(row, '본 것');
+    if (!['동의', '반대'].includes(view)) { bad('line ' + row.line + ': 의견 must be 동의 or 반대'); continue; }
+    if (isThin(what, 6)) bad('line ' + row.line + ': say what was seen');
+    if (ids.some((i) => passed.has(i)) && ids.length > 6) bad('line ' + row.line + ': at most 6 applied rules in one row');
+    if (said.has(what)) bad('line ' + row.line + ': same words as line ' + said.get(what)); said.set(what, row.line);
+    if (view === '반대') bad('line ' + row.line + ' disagrees on ' + ids.join(', ') + ': ' + what);
+    for (const i of ids) seen.add(i);
+  }
+  const left = [...passed, ...excluded].filter((i) => !seen.has(i));
+  if (left.length) bad('not reviewed: ' + left.slice(0, 20).join(', ') + (left.length > 20 ? ' ...' : ''));
+  if (ok) pass(`verdict review: ${passed.size} verdict(s) and ${excluded.size} excluded rule(s) read by ${kv.reviewer}`);
 }
 
 // ok: true exists, false not found, null could not be checked

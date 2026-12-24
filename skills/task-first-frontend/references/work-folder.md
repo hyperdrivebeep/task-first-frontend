@@ -7,7 +7,8 @@
   reading-ledger.md                         S0
   00-contract.md                            S1
   01-before/before-<screen>-<width>.png|webp S2
-  02-refs/INDEX.md, ref-*.png|webp           S3
+  01-before/notes.md                         S2  (existing_ui: yes)
+  02-refs/INDEX.md, ref-*.png|webp           S3  + 채택한 기업 자료 쪽 캡처
   03-alts/alt-<id>-<width>.png|webp          S4  + 원본 *.html / *.css (03-alts 아래 아무 위치)
   03-alts/boards/board-<id>.png + .json      S4  (scripts/compose.mjs가 만든다)
   03-alts/compare/compare-<id>-<width>.png + .json  S4  (existing_ui: yes, compose.mjs)
@@ -16,12 +17,16 @@
   03-alts/steps/log.json                     S4  (scripts/render.mjs step이 쓴다)
   03-alts/reviews/review-<이름>.md            S4  (scripts/review-sheet.mjs가 빈 평가지를 만든다)
   03-alts/boards/board.md                    S4
+  03-alts/boards/style-<id>.png + .json      S4  (style_source: library, compose.mjs)
+  03-alts/states/alt-<id>-<상태>.html, *-<width>.png  S5  (고른 시안)
   04-verdicts.md                             S5
+  04-verdict-review.md                       S5(설계만) 또는 S6
   05-after/after-<screen>-<width>.png|webp   S6  (01-before와 같은 이름 뒷부분, 같은 픽셀 크기)
+  05-after/built-<width>.png + .json, built.md  S6  (implement, compose.mjs built)
   06-report.md                               S7
 ```
 
-`<screen>`과 `<id>`는 영문 소문자·숫자·`-`만 쓴다. `<width>`는 CSS px 폭이다. 이미지는 PNG나 WebP만 받는다. 고해상도 캡처는 픽셀 폭이 선언 폭의 1, 1.25, 1.5, 2, 3배면 된다(아니면 S2는 WARN, S4는 FAIL). 배경과 다른 픽셀이 0.3%보다 적은 이미지는 빈 화면으로 보고 FAIL이다.
+`<screen>`과 `<id>`는 영문 소문자·숫자·`-`만 쓴다. `<width>`는 CSS px 폭이다. 이미지는 PNG나 WebP만 받는다. 고해상도 캡처는 픽셀 폭이 선언 폭의 1, 1.25, 1.5, 2, 3배면 된다(아니면 FAIL). 배경과 다른 픽셀이 0.08%보다 적은 이미지는 빈 화면으로 보고 FAIL이다.
 
 실행: `node <skill>/scripts/gate.mjs <work> --stage <0-7> [--max-accent-bg 3] [--max-pill-repeat 4]`. 검사는 누적이다. 결과는 `PASS / FAIL / WARN / INFO / N/A` 줄과 마지막 `RESULT:` 줄로 나온다. FAIL이 하나라도 있으면 종료 코드 1이다.
 
@@ -54,8 +59,25 @@ client_review_reason: 저장 요청과 응답 처리 방식을 변경한다.
 alternatives: 3
 alt_source: html
 typical_scale: 보유 10~15종목, 계좌 2개, 공시 주 3건
+states: loading, empty, error, long, partial
+themes: light, dark
+base_ref: 1a2b3c4 http://localhost:5173/portfolio
+style_source: library
+login_browser: allowed
 ```
+
+## 과업
+| 과업 | 완료 조건 | 실패 비용 | 근거 |
+| --- | --- | --- | --- |
+| T1 오늘 바뀐 종목 찾기 | 무엇이 왜 바뀌었는지 말한다 | 대응이 하루 늦는다 | PortfolioPage.tsx의 정렬, 공시 조회 |
+
+## 상태별 화면
+| 상태 | 보일 내용 | 다음 행동 | 나타나면 안 되는 것 |
+| --- | --- | --- | --- |
+| error | 시세를 못 불러온 이유와 마지막 시각 | 다시 불러오기 | 0원 표시 |
 ````
+
+`small-fix`는 아래 표와 새 키(`states`, `themes`, `base_ref`, `style_source`)를 쓰지 않아도 된다.
 
 | 키 | 값 | 검사 |
 | --- | --- | --- |
@@ -71,6 +93,11 @@ typical_scale: 보유 10~15종목, 계좌 2개, 공시 주 3건
 | `selected_alt` | 선택한 시안 파일의 ID | `implement`의 S5부터 필요하다. `alt-b-390.png`를 선택했다면 `b`를 쓴다. |
 | `alternatives` | 정수, 기본 3 | 3 미만이면 `alternatives_reason:` 필수 (사용자 지정 수) |
 | `alt_source` | `html` (기본) / `imagegen` | imagegen이면 html/css 검사와 단계 캡처 검사를 건너뛰고 WARN |
+| `states` | 상태 id 목록 | `loading, empty, error, long` 중 빠진 것이 있으면 `states_reason:` 필수. 상태마다 상태 표에 한 행, S5에서 화면 한 장 |
+| `themes` | `light`, `dark` | 제품이 지원하는 것. `dark`면 고른 시안의 어두운 화면도 그린다 |
+| `base_ref` | 커밋과 화면 주소 | `existing_ui: yes`면 필수. 비포가 어느 버전인지 남긴다 |
+| `style_source` | `library` / `brand` / `unavailable` | 분위기의 출처. `library`는 기업 자료 비교와 `style` 표 필수. 나머지는 `style_reason:` 필수 |
+| `login_browser` | `allowed` / `denied` / `unavailable` | 로그인 때문에 건너뛴 사이트가 있으면 `denied`나 `unavailable`이어야 한다 |
 | `unchanged` | `<screen>-<width>` 목록 | S6에서 비포와 애프터가 같아도 되는 화면. `unchanged_reason:` 필수 |
 | `typical_scale` | 실제 사용 규모 (예: `보유 10~15종목, 계좌 2개, 공시 주 3건`) | S4(`small-fix` 제외)에서 필수. 고정 케이스가 이 규모를 채운다 ([AS-9](anti-slop.md)) |
 
@@ -98,22 +125,40 @@ node skills/task-first-frontend/scripts/guardrails.mjs
 
 `before-<screen>-<width>.png` ↔ `after-<screen>-<width>.png`. 상태를 더 나누려면 `before-<screen>-<width>-<state>.png`처럼 뒤에 붙인다. 게이트는 01-before의 모든 파일에 05-after의 같은 이름 뒷부분 파일이 있는지, 픽셀 크기가 같은지 확인한다. 빈 화면이거나 비포와 똑같은 애프터는 FAIL이다. 정말 바뀌지 않는 화면이면 계약의 `unchanged`에 적는다. 애프터가 비포보다 오래된 파일은 WARN이다.
 
+`01-before/notes.md`에는 `| 화면 | 잘 되는 점 | 문제 | 사용자 영향 |` 표로 화면마다 한 행을 적는다.
+
+`05-after/built.md`에는 `| 항목 | 시안 | 구현 | 판단 |` 표로 색, 글꼴, 간격, 정보 순서를 한 행씩 적는다. `built-<width>.png`는 `compose.mjs <work> built`가 만든다.
+
 ## 02-refs/INDEX.md (S3)
 
-두 표가 있어야 한다.
+두 표가 있어야 한다. `style_source: library`면 분위기 후보 표와 문서 근거 표도 있어야 한다.
 
 ```markdown
 ## 차용표
-| file | url | captured_at | platform | product | task | part | principle | not_borrowed |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| ref-mobbin-vimeo-player-controls.png | https://mobbin.com/screens/… | 2026-11-23 | web 1440 | Vimeo | T1 | 하단 컨트롤 한 줄 | 재생 컨트롤을 한 줄로 모아 영상 가림을 줄임 | 파란 브랜드 색, 로고 |
+| file | url | captured_at | platform | product | task | part | principle | not_borrowed | origin | seen |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| ref-mobbin-vimeo-player-controls.png | https://mobbin.com/screens/… | 2026-11-23 | web 1440 | Vimeo | T1 | 하단 컨트롤 한 줄 | 재생 컨트롤을 한 줄로 모아 영상 가림을 줄임 | 파란 브랜드 색, 로고 | shipped | still |
 
 ## 방문한 사이트
 | site | status | reason |
 | --- | --- | --- |
 | Mobbin | visited | 사용자 허락 후 로그인 브라우저 |
 | Page Flows | skipped | 유료 체험만 가능($2.95), 사용자 계정 없음 |
+
+## 분위기 후보
+| alt | 파일명 | PDF 쪽 | 채택 | 이유 |
+| --- | --- | --- | --- | --- |
+| a | 029 – Linear Pitch Deck.pdf | 4 | 예 | 숫자 하나를 크게 두고 설명을 작게 붙여 오늘 변화가 먼저 보인다 |
+| a | 213 – Revolut Brand Guidelines.pdf | 5 | 아니요 | 어두운 바탕이 전제라 밝은 업무 화면과 맞지 않는다 |
+
+## 문서 근거
+| 파일명 | PDF 쪽 | 캡처 파일 | 관찰 | 적용할 시안 요소 |
+| --- | --- | --- | --- | --- |
+| 029 – Linear Pitch Deck.pdf | 4 | pdf-linear-4.png | 숫자와 설명의 크기 차이가 세 배 | 오늘 변화 금액 |
 ```
+
+- `origin`: `shipped`(출시된 제품) / `concept`(시안·콘셉트) / `doc`(문서·글) / `unknown`. `seen`: `used`(직접 조작) / `recorded`(녹화) / `still`(정지 화면) / `doc`. 과업마다 `shipped`가 하나 이상 있어야 하고 `fidelity_ref`는 `shipped`여야 한다.
+- 분위기 후보: 시안마다 서로 다른 문서 3개 이상을 비교하고 하나 이상 채택한다. 두 시안이 같은 문서만 채택하면 FAIL이다. 채택한 쪽은 문서 근거 표에도 적는다. 라이브러리가 이 컴퓨터에 있으면 파일 이름이 실제로 있는지 확인한다.
 
 - 차용표: 모든 열을 채운다. `file`은 02-refs 안의 PNG/WebP, `url`은 http(s), `captured_at`은 YYYY-MM-DD로 시작하는 지난 날짜, `principle`은 무엇을 배웠는지 적은 말, `task`는 계약의 과업 id(여러 개면 쉼표).
 - 방문표: `site`는 site-list.json의 `name`과 같게 적는다. `ref_tags`에 해당하는 사이트는 빠짐없이 행이 있어야 한다. `status`는 `visited` 또는 `skipped`다. `skipped` 이유는 **허용 목록**만 통과한다: (1) 유료·구독·유료 체험, (2) 로그인·가입·계정 생성이 필요("로그인 필요", "계정 생성 필요", "login required"처럼 '필요'까지 적는다), (3) 차단·403·캡차·지역 제한, (4) 과업과 무관 + 그 과업 ID(예: "T2와 무관"). 그 밖의 이유("방문하지 않음", "시간이 없어 안 봄", "보기 안 좋음")는 모두 FAIL이다. `visited` 사이트는 그 사이트 URL로 시작하는 차용표 행이 하나 이상 있어야 한다.
@@ -144,6 +189,22 @@ node skills/task-first-frontend/scripts/guardrails.mjs
 | --- | --- | --- | --- |
 | a | AS-1 | PASS | 왼쪽 강조 막대 없음 |
 
+## 분위기의 근거
+| alt | style | ref_file | ref_crop | alt_crop | 가져온 것 | 바꾼 것 |
+| --- | --- | --- | --- | --- | --- | --- |
+| a | 숫자 | pdf-linear-4.png | 120,300,640,220 | 0,96,480,140 | 큰 숫자와 작은 설명의 크기 차이 | 세 배를 두 배로 줄임. 목록이 함께 보여야 함 |
+
+## 방향
+| alt | 푸는 문제 | 장점 | 비용과 위험 | 확인할 과업 |
+| --- | --- | --- | --- | --- |
+| a | 바뀐 종목을 찾기 어려움 | 바뀐 순서로 읽힘 | 전체 비중은 한 번 더 눌러야 보임 | T1 |
+
+## 글꼴 비교
+| 후보 | 비교 이미지 | 고른 이유 |
+| --- | --- | --- |
+| Pretendard | font-pretendard.png | 작은 숫자의 폭이 고르다 |
+| SUITE | font-suite.png | 큰 제목은 좋지만 작은 숫자가 넓다 |
+
 ## 경고 사유
 | alt | warn | 이유 |
 | --- | --- | --- |
@@ -160,7 +221,7 @@ node skills/task-first-frontend/scripts/guardrails.mjs
 | a | 영역 제목 21 / 큰 문장 25 / 소제목 16 / 본문 15 / 라벨 14 | 제목 → 탭 → 날짜 줄 → 큰 문장 → 소제목 목록, 오른쪽 300px 흰 테두리 카드 |
 ```
 
-출처 표의 `ref_file`은 02-refs에 있는 파일이거나 `자체 설계`다. `ref_crop`은 그 레퍼런스 이미지의 픽셀 좌표 `x,y,w,h`로, 가져온 부분만 감싼다(`자체 설계`면 `-`). `alt_crop`은 가장 넓은 폭의 시안 이미지(`alt-<id>-<최대 폭>`)에서 그 요소의 좌표다. 시안의 다른 화면(지도, 문제 화면 등)에 있는 요소는 선택 열 `alt_image`에 03-alts 안의 그 화면 이미지 파일 이름을 적고, `alt_crop`은 그 이미지의 좌표로 적는다. 좌표가 이미지 밖이거나 형식이 틀리면 FAIL이다. 자가 점검 표는 시안마다 AS-1~AS-10 열 행이 있어야 하고, `result`는 PASS/FAIL이다. `note`에는 그 시안에서 본 것을 행마다 다르게 적는다. 경고 사유 표는 고치지 않기로 한 `W-` 경고가 있을 때만 쓴다. `alt`에 `all`을 쓰면 모든 시안에 적용된다. 완성도 기준 표는 시안마다 한 행이다. `fidelity_ref`는 `02-refs/INDEX.md` 차용표에 있는 실제 제품 화면 캡처여야 한다(문서 근거 표의 PDF 쪽은 안 된다). `맞춘 것`과 `아직 다른 것`을 모두 채운다. 다른 것이 없으면 `없음`이라고 쓴다. 출처 표에서 `자체 설계`를 뺀 레퍼런스 파일이 두 개 이상인 시안은 공통 틀 표에 한 행이 있어야 하고(`alt`에 `all`을 쓰면 모든 시안에 적용), `글자 단계`와 `영역 틀`을 모두 채운다([AS-10](anti-slop.md)). FAIL이 있으면 게이트도 FAIL이다. 시안을 고친 뒤 다시 점검한다.
+출처 표의 `ref_file`은 02-refs에 있는 파일이거나 `자체 설계`다. `ref_crop`은 그 레퍼런스 이미지의 픽셀 좌표 `x,y,w,h`로, 가져온 부분만 감싼다(`자체 설계`면 `-`). `alt_crop`은 가장 넓은 폭의 시안 이미지(`alt-<id>-<최대 폭>`)에서 그 요소의 좌표다. 시안의 다른 화면(지도, 문제 화면 등)에 있는 요소는 선택 열 `alt_image`에 03-alts 안의 그 화면 이미지 파일 이름을 적고, `alt_crop`은 그 이미지의 좌표로 적는다. 좌표가 이미지 밖이거나 형식이 틀리면 FAIL이다. 자가 점검 표는 시안마다 AS-1~AS-10 열 행이 있어야 하고, `result`는 PASS/FAIL이다. `note`에는 그 시안에서 본 것을 행마다 다르게 적는다. 분위기의 근거 표는 시안마다 ‘색’, ‘글꼴’, ‘숫자’ 행이 있어야 하고, 둘 이상이 채택한 기업 자료에서 와야 한다. `compose.mjs <work> all`이 원본 쪽과 시안을 나란히 붙인 `style-<id>.png`를 만든다. 글꼴 비교는 같은 시안에 후보를 바꿔 끼운 이미지로 하고 03-alts에 둔다. `style_source: brand`면 두 표를 생략한다. 경고 사유 표는 고치지 않기로 한 `W-` 경고가 있을 때만 쓴다. `alt`에 `all`을 쓰면 모든 시안에 적용된다. 완성도 기준 표는 시안마다 한 행이다. `fidelity_ref`는 `02-refs/INDEX.md` 차용표에 있는 실제 제품 화면 캡처여야 한다(문서 근거 표의 PDF 쪽은 안 된다). `맞춘 것`과 `아직 다른 것`을 모두 채운다. 다른 것이 없으면 `없음`이라고 쓴다. 출처 표에서 `자체 설계`를 뺀 레퍼런스 파일이 두 개 이상인 시안은 공통 틀 표에 한 행이 있어야 하고(`alt`에 `all`을 쓰면 모든 시안에 적용), `글자 단계`와 `영역 틀`을 모두 채운다([AS-10](anti-slop.md)). FAIL이 있으면 게이트도 FAIL이다. 시안을 고친 뒤 다시 점검한다.
 
 S4를 수행했다면 같은 파일에 아래 결정표도 둔다. 모든 적용 ID에 대해 실제 시안마다 결정이 있어야 한다. `alt`에는 실제 ID(여러 개는 쉼표 구분) 또는 공통 결정인 `all`을 쓴다.
 
@@ -192,10 +253,31 @@ S4를 수행했다면 같은 파일에 아래 결정표도 둔다. 모든 적용
 - 필수 행의 FAIL은 항상 차단한다. `existing`의 필수 UI 행은 S5에서 판정한다. `changes`의 필수 UI 행과 `runtime` 가드레일은 S5에서 계획하고 S6에서 판정할 수 있다. 그 밖의 필수 UNVERIFIED 행은 설계 전용에서 WARN, 구현 작업에서 FAIL이다.
 - 판정의 의미(통과·실패·미검증·해당 없음)와 증거 규칙은 [verification/SKILL.source.md](verification/SKILL.source.md) 3절을 따른다. 증거는 마지막 수정 뒤에 만든 것이어야 한다.
 
+## 04-verdict-review.md (S5 또는 S6)
+
+`review-sheet.mjs <work> <이름> verdicts`가 검토지를 만든다. 계약과 판정표의 해시가 들어 있어 둘 중 하나를 고치면 다시 검토받아야 한다. 합격으로 적은 규칙과 해당 없음으로 뺀 규칙마다 `동의`나 `반대`, 본 것을 적는다. `반대`가 있으면 FAIL이다. `small-fix`는 필요 없다.
+
 ## 06-report.md (S7)
+
+`small-fix`가 아니면 아래를 넣는다. `근거`에는 02-refs나 01-before의 실제 파일 이름을 적는다.
+
+```markdown
+| changeID | 사용자 문제 | 근거 | 바꾼 곳 | 확인 | 남은 한계 |
+| --- | --- | --- | --- | --- | --- |
+| C-01 | 바뀐 종목이 묻힘 | 01-before/before-home-1440.png, 02-refs/ref-x.png | 홈 첫 줄 | 첫 화면에서 찾음 | 실제 사용자 시험 안 함 |
+
+| 과업 | 이전 | 이후 | 확인 방법 |
+| --- | --- | --- | --- |
+| T1 | 두 번 스크롤 | 첫 화면 | 같은 자료로 직접 해 봄 |
+
+## 미확인
+실제 휴대폰에서 열어 보지 않았다.
+```
+
+과업 전후 표는 `implement`에서만 필요하다. 설계만 했으면 UI가 ‘미검증’이라고 적는다. `[판정 검토](04-verdict-review.md)`도 연결한다.
 
 보고서에 `[적용 범위](00-contract.md)`, `[판정과 검증 근거](04-verdicts.md)`를 넣는다. 시안을 비교한 작업은 `[시안별 결정](03-alts/boards/board.md)`도 연결한다.
 
-- 출처 보드(`board-*.png`), 비포·시안 비교판(`compare-*.png`), 비포(`before-*`), 애프터(`after-*`)를 모두 `![설명](경로)`나 `<img src>`로 본문에 넣는다. 로컬 경로는 작업 폴더 기준이고, 실제로 있어야 한다. PR에 올린 뒤의 raw URL도 받는다(파일 이름으로 대조).
+- 출처 보드(`board-*.png`), 분위기 보드(`style-*.png`), 시안·구현 비교(`built-*.png`), 비포·시안 비교판(`compare-*.png`), 비포(`before-*`), 애프터(`after-*`)를 모두 `![설명](경로)`나 `<img src>`로 본문에 넣는다. 로컬 경로는 작업 폴더 기준이고, 실제로 있어야 한다. PR에 올린 뒤의 raw URL도 받는다(파일 이름으로 대조).
 - GitHub PR 또는 브랜치 링크(`https://github.com/<owner>/<repo>/pull/<n>` 또는 `/tree/<branch>`)가 있어야 한다. 게이트가 `gh`로 열어 보고 없으면 FAIL, `gh`가 없거나 오프라인이면 WARN이다.
 - 마지막 게이트 출력의 `RESULT:` 줄을 붙인다(없으면 WARN, 마지막으로 붙인 줄이 FAIL이면 FAIL).

@@ -22,13 +22,27 @@ description: "Design or substantially redesign a frontend from actual code, user
 | 단계 | 할 일 | 필수 산출물 (`<work>/`) | 게이트 | 먼저 읽을 문서 |
 | --- | --- | --- | --- | --- |
 | S0 | 읽기 원장 | `reading-ledger.md` | `--stage 0` | [reading-and-delegation.md](references/reading-and-delegation.md), [work-folder.md](references/work-folder.md) |
-| S1 | 계약: 사람·여정·이상 상태·고정 케이스·상태 | `00-contract.md` (```gate 블록 포함) | `--stage 1` | [guardrails/references/method.md](references/guardrails/references/method.md), [discovery-and-tasks.md](references/discovery-and-tasks.md), [상태별 안내와 다음 행동](references/verification/references/state-design.md) |
-| S2 | 비포 캡처 | `01-before/before-<screen>-<width>.png\|webp` | `--stage 2` | [audit-and-research.md](references/audit-and-research.md) |
-| S3 | 레퍼런스 방문·캡처 | `02-refs/INDEX.md`, `02-refs/ref-*.png` | `--stage 3` | [audit-and-research.md](references/audit-and-research.md), [guides/01](references/guides/01-good-ui-ux-reference-guide.md), [guides/02](references/guides/02-no-ai-slop-mobile-web-ui-ux.md), [site-list.json](references/site-list.json) |
+| S1 | 계약: 사람·과업·여정·이상 상태·고정 케이스·상태·분위기의 출처 | `00-contract.md` (```gate 블록 포함) | `--stage 1` | [guardrails/references/method.md](references/guardrails/references/method.md), [discovery-and-tasks.md](references/discovery-and-tasks.md), [상태별 안내와 다음 행동](references/verification/references/state-design.md) |
+| S2 | 비포 캡처 | `01-before/before-<screen>-<width>.png\|webp`, `01-before/notes.md` | `--stage 2` | [audit-and-research.md](references/audit-and-research.md) |
+| S3 | 레퍼런스 방문·캡처, 기업 자료에서 분위기 후보 비교 | `02-refs/INDEX.md`, `02-refs/ref-*.png` | `--stage 3` | [audit-and-research.md](references/audit-and-research.md), [guides/01](references/guides/01-good-ui-ux-reference-guide.md), [guides/02](references/guides/02-no-ai-slop-mobile-web-ui-ux.md), [site-list.json](references/site-list.json) |
 | S4 | 시안(기본 3개) + 완성도 기준 + 한 영역씩 그린 단계 캡처 + 시안별 출처 보드 + 비포·시안 비교판 + 안티슬롭 + 다른 눈의 평가 | `03-alts/alt-<id>-<width>.*`, html/css 원본, `03-alts/steps/alt-<id>-step<n>-<width>.*`, `board.md`, `scripts/compose.mjs`로 만든 `03-alts/boards/board-<id>.png`, `03-alts/fidelity/fidelity-<id>*.png`, `03-alts/compare/compare-<id>-<width>.png`, `03-alts/reviews/review-<이름>.md` 두 개 | `--stage 4` | [design-and-ideation.md](references/design-and-ideation.md), [anti-slop.md](references/anti-slop.md), [review-criteria.md](references/review-criteria.md) |
-| S5 | 가드레일·검증 판정표 | `04-verdicts.md` | `--stage 5` | [guardrails/](references/guardrails/README.md), [verification/](references/verification/README.md) |
-| S6 | 구현 + 애프터 캡처 (S2와 같은 크기·상태) | `05-after/after-<screen>-<width>.*` | `--stage 6` | [implementation-and-validation.md](references/implementation-and-validation.md), [verification/references/browser-evidence.md](references/verification/references/browser-evidence.md) |
+| S5 | 고른 시안의 상태 화면 + 가드레일·검증 판정표 + 다른 눈의 판정 검토 | `03-alts/states/`, `04-verdicts.md`, `04-verdict-review.md` | `--stage 5` | [guardrails/](references/guardrails/README.md), [verification/](references/verification/README.md) |
+| S6 | 구현 + 애프터 캡처 (S2와 같은 크기·상태) + 시안과 구현 비교 | `05-after/after-<screen>-<width>.*`, `05-after/built-<width>.png`, `05-after/built.md` | `--stage 6` | [implementation-and-validation.md](references/implementation-and-validation.md), [verification/references/browser-evidence.md](references/verification/references/browser-evidence.md) |
 | S7 | 보고 (이미지 본문 삽입, PR 링크) | `06-report.md` | `--stage 7` | [implementation-and-validation.md](references/implementation-and-validation.md) |
+
+## 끊기면 안 되는 흐름
+
+이 스킬은 파일을 채우는 절차가 아니라 하나의 흐름이다. 한 칸이라도 비면 뒤 단계가 근거를 잃으므로 게이트가 막는다.
+
+`과업과 상태 → 지금 화면의 문제 → 실제 제품에서 배운 구조 + 기업 자료에서 배운 분위기 → 구조와 분위기가 다른 시안 → 사용자의 선택 → 고른 시안의 상태 화면 → 구현 → 시안과 구현 비교 → 과업의 전후 확인 → 변경마다 근거와 한계 보고`
+
+| 무엇에서 | 무엇을 정하나 | 어디에 남기나 |
+| --- | --- | --- |
+| 과업·상태 (S1) | 무엇을 먼저 보일지, 실패하면 무엇을 할지 | `과업`·`상태` 표 |
+| 지금 화면 (S2) | 지킬 점과 고칠 문제 | `01-before/notes.md` |
+| 실제 제품 화면 (S3) | 구조, 탐색, 완성도 | 차용표, `fidelity_ref` |
+| 피치덱·리포트·브랜드 가이드 (S3) | 색, 글꼴, 숫자 표현, 사진, 첫 문구 | 분위기 후보 표, 문서 근거 표, `style` 표 |
+| 규칙 190개 (S1·S5·S6) | 어떤 상황이 불합격인지 | [규칙별 불합격 기준](references/guardrails/rule-tests.md) |
 
 게이트는 단계마다 위 "먼저 읽을 문서"가 원장에 끝 줄까지 읽힌 것으로 기록됐는지도 검사한다.
 
@@ -44,21 +58,24 @@ description: "Design or substantially redesign a frontend from actual code, user
 
 요청과 코드 변경 범위에서 `client_review`와 `client_review_reason`을 정한다. 기존 동작을 조사하면 `existing`, 저장·요청·폼·상태 전환 등 동작을 구현하거나 바꾸면 `changes`, 문구·간격 조정처럼 실행 동작에 영향이 없으면 `none`이다. 조사와 구현을 함께 하면 `changes`를 쓰고 실제 변경 범위가 달라지면 계약을 갱신한다.
 
-[method.md](references/guardrails/references/method.md)대로 사람과 상황, 진입부터 복귀까지의 여정, 단계별 이상 상태, 고정 케이스, 상태를 적는다. 고정 케이스에는 1440과 390 폭을 넣는다. 제품이 데스크톱 폭만 지원하면 그 폭과 `widths_reason`을 적는다. 과업 정의와 코드 근거는 [discovery-and-tasks.md](references/discovery-and-tasks.md)를 따른다. `scope`는 `design-only`, `implement`, `small-fix` 중 하나다. 작은 수정(`small-fix`)은 이미 고른 시안을 유지하므로 S3·S4가 N/A다.
+[method.md](references/guardrails/references/method.md)대로 사람과 상황, 진입부터 복귀까지의 여정, 단계별 이상 상태, 고정 케이스, 상태를 적는다. 고정 케이스에는 1440과 390 폭을 넣는다. 제품이 데스크톱 폭만 지원하면 그 폭과 `widths_reason`을 적는다. 과업 정의와 코드 근거는 [discovery-and-tasks.md](references/discovery-and-tasks.md)를 따른다. `과업` 표에는 과업마다 완료 조건, 실패 비용, 근거를, `상태` 표에는 `states`에 적은 상태마다 보일 내용, 다음 행동, 나타나면 안 되는 것을 적는다. 불러오는 중·빈 화면·오류·긴 내용은 기본이고 빼려면 `states_reason`이 필요하다. 색과 분위기를 무엇에서 정할지 `style_source`에 적는다. [규칙별 불합격 기준](references/guardrails/rule-tests.md)에서 ‘실행’으로 확인하는 규칙은 `runtime`으로 적는다. `scope`는 `design-only`, `implement`, `small-fix` 중 하나다. 작은 수정(`small-fix`)은 이미 고른 시안을 유지하므로 S3·S4가 N/A다.
 
 ### S2 비포 캡처
 
-바꾸기 전에 선언한 화면 × 폭마다 실제 화면을 찍는다. 로딩 중이거나 잘못된 상태의 캡처는 버리고 다시 찍는다. 새 제품이라 기존 화면이 없으면 계약에 `existing_ui: no`와 이유를 적는다.
+바꾸기 전에 선언한 화면 × 폭마다 실제 화면을 찍는다. 로딩 중이거나 잘못된 상태의 캡처는 버리고 다시 찍는다. `01-before/notes.md`에 화면마다 잘 되는 점, 문제, 사용자 영향을 적는다. 잘 되는 점은 시안에서 지킨다. 새 제품이라 기존 화면이 없으면 계약에 `existing_ui: no`와 이유를 적는다.
 
 ### S3 레퍼런스
 
 색·글꼴·숫자 표현 같은 스타일을 결정할 때 [기업 리포트·피치덱 조사 방법](references/audit-and-research.md#기업-리포트와-피치덱)을 따른다. 채택한 PDF 쪽과 해당 화면을 `02-refs/INDEX.md`에 연결한다. 피치덱·리포트 쪽은 스타일 근거로만 쓴다. 화면 구조와 완성도 기준은 실제 제품 화면에서 찾는다([레퍼런스의 역할](references/design-and-ideation.md#레퍼런스의-역할과-완성도-기준)).
 
+**분위기는 기업 자료에서 시작한다.** AI가 고르는 기본 색과 글꼴을 피하려고 이 라이브러리를 둔다. 시안마다 서로 다른 문서 3개 이상에서 어울리는 쪽을 비교하고, 하나 이상을 채택한다. 채택한 문서는 시안끼리 달라야 한다. S4에서 색·글꼴·숫자 표현이 어느 쪽에서 왔는지 좌표로 잇는다. 이미 정해진 브랜드가 있으면 `style_source: brand`로 그것을 따르고, 라이브러리를 쓸 수 없으면 `unavailable`과 이유를 적고 사용자에게 알린다.
+
 - [site-list.json](references/site-list.json)에서 계약의 `ref_tags`에 해당하는 사이트는 **모두** 방문한다. 건너뛸 수 있는 곳은 유료라 들어갈 수 없는 곳뿐이고, 사이트마다 이유를 적는다. "못 봄"만 적으면 게이트가 FAIL을 낸다.
 - `visited`로 적은 사이트는 그 사이트 URL의 캡처가 차용표에 하나 이상 있어야 한다.
 - 과업마다 비교할 화면 3~5개를 사이트 2곳 이상에서 모은다.
 - 완성도 기준으로 쓸 실제 제품 화면을 차용표에 넣는다. 시안과 같은 종류의 화면(대시보드면 대시보드)이고 가장 넓은 폭의 캡처다. 사용자가 고른 구조 레퍼런스가 있으면 그것을 쓴다.
-- 로그인된 사용자 브라우저를 쓰기 **전에 사용자에게 묻는다.** 허락이 없거나 열리지 않으면 대화창에서 바로 알린다.
+- 차용표에 그 화면이 실제 출시된 제품인지(`origin`), 어떻게 봤는지(`seen`)를 적는다. 과업마다 출시된 제품 화면이 하나 이상 있어야 한다.
+- 로그인된 사용자 브라우저를 쓰기 **전에 사용자에게 묻는다.** 묻지 않고 로그인 때문에 건너뛰면 FAIL이다. 쓸 수 없을 때만 `login_browser`에 `denied`나 `unavailable`을 적는다. 허락이 없거나 열리지 않으면 대화창에서 바로 알린다.
 
 ### S4 시안·출처 보드·안티슬롭
 
@@ -73,6 +90,7 @@ PDF에서 가져온 요소가 있으면 해당 쪽의 캡처를 출처 보드의
 - **한 영역씩 그린다.** 화면 전체를 한 번에 쓰지 않는다. 영역 하나(예: 윗줄 → 지도 → 목록)를 그릴 때마다 가장 넓은 폭의 전체 화면(앞에서 그린 영역 포함, 세로로 긴 화면이면 전체 페이지)으로 `node <skill>/scripts/render.mjs <work> step <id> <n>`으로 캡처해 `03-alts/steps/alt-<id>-step<n>-<width>.png`로 남기고, `node <skill>/scripts/compose.mjs <work> fidelity`로 기준 화면 옆에 붙여 본 뒤 다음 영역으로 간다. html 시안은 시안마다 서로 다른 단계 캡처가 3장 이상 있어야 한다. 완성된 화면을 잘라 단계처럼 만들면 FAIL이다.
 - **최종 캡처는 원본에서 찍는다.** `node <skill>/scripts/render.mjs <work> final`이 `alt-<id>.html`을 계약의 폭마다 열어 찍는다. 게이트도 같은 파일을 직접 열어 제출한 이미지와 비교하고, 화면에 실제로 보이는 막대·대비·글꼴·간격을 잰다. Chrome, Edge, Chromium 중 하나가 필요하다(`CHROME_PATH`로 지정 가능).
 - **글꼴을 고른다.** 한글 본문 글꼴과 숫자·영문 글꼴을 실제로 골라 `@font-face`로 시안에 싣는다. 시스템 기본 글꼴(맑은 고딕, Segoe UI, Georgia, 바탕 등)만 쓰면 게이트가 WARN을 낸다. 후보 2~3개를 같은 시안에 바꿔 끼운 비교를 사용자에게 보이고 고르게 한다(AS-7).
+- **방향의 차이를 말한다.** `방향` 표에 시안마다 푸는 문제, 장점, 비용과 위험, 확인할 과업을 적는다. 사용자는 이 표와 화면을 보고 고른다.
 - **실제 규모의 데이터를 쓴다.** 계약의 `typical_scale`(실제 사용 규모: 항목 수, 계좌·그룹 수, 기간)을 고정 케이스가 채운다. 실제 이름·날짜·로고·아이콘을 쓰고, 모양을 보려고 넣은 예시 값은 계약에 표시한다(AS-9).
 - **섞을 때는 공통 틀부터 정한다.** 한 시안에 레퍼런스를 두 개 이상 섞으면, 그리기 전에 `board.md` 공통 틀 표에 글자 크기 단계와 영역 틀(영역이 시작하는 순서, 오른쪽 카드 모양)을 적는다. 단계마다 새 영역을 자기 레퍼런스와 비교한 뒤, 앞 영역들과 위아래로 나란히 보고 틀에서 벗어난 영역을 되돌려 맞춘다(AS-10).
 - [anti-slop.md](references/anti-slop.md)의 AS-1~AS-10을 시안마다 자가 점검한다. 카드의 장식용 왼쪽 강조 막대, 모든 항목의 테두리+둥근 카드를 패널 안에 다시 중첩한 구조, 항목마다 반복되는 색 pill 배지, 사방에 쓴 accent 색이 대상이다. 게이트가 html/css를 검사한다. note에는 그 시안에서 본 것을 항목마다 다르게 적는다.
@@ -80,7 +98,11 @@ PDF에서 가져온 요소가 있으면 해당 쪽의 캡처를 출처 보드의
 
 ### S5 판정
 
-구현 요청이면 사용자가 선택한 시안 ID를 계약의 `selected_alt`로 기록한다. 적용한 가드레일마다 판정표에 기대 동작과 이를 확인할 검증 문서(`method`)를 적고 해당 문서를 읽는다. 설계로 확인한 PASS에는 실제 근거 파일(`proof`)을 연결한다. 글로 된 근거 파일에는 확인한 규칙 ID를 적는다. 실행해야 알 수 있는 규칙은 사진만으로 PASS가 되지 않는다. 실행해야 알 수 있는 규칙은 S5에서 시나리오와 UNVERIFIED로 두고 S6에서 확인한다. 설계만 전달하면 남은 실행 검사를 보고한다.
+구현 요청이면 사용자가 선택한 시안 ID를 계약의 `selected_alt`로 기록한다. **고른 시안의 나머지 상태를 그린다.** `states`의 상태마다 `03-alts/states/alt-<id>-<상태>.html`을, 버튼·입력칸·줄의 모든 상태를 한 장에 모은 `alt-<id>-parts.html`을, 어두운 화면을 지원하면 `alt-<id>-dark.html`을 만들고 `render.mjs <work> states <id>`로 찍는다. 정상 화면만 있는 시안은 구현으로 넘기지 않는다.
+
+**판정은 두 번 본다.** 규칙마다 [불합격 기준](references/guardrails/rule-tests.md)에 걸리는지 판단한다. 판정표를 채운 뒤 `review-sheet.mjs <work> <이름> verdicts`로 검토지를 만들어 만들지 않은 검토자에게 준다. 검토자는 합격으로 적은 규칙과 해당 없음으로 뺀 규칙을 모두 다시 본다. 설계만 하면 S5에서, 구현하면 S6에서 필요하다.
+
+적용한 가드레일마다 판정표에 기대 동작과 이를 확인할 검증 문서(`method`)를 적고 해당 문서를 읽는다. 설계로 확인한 PASS에는 실제 근거 파일(`proof`)을 연결한다. 글로 된 근거 파일에는 확인한 규칙 ID를 적는다. 실행해야 알 수 있는 규칙은 사진만으로 PASS가 되지 않는다. 실행해야 알 수 있는 규칙은 S5에서 시나리오와 UNVERIFIED로 두고 S6에서 확인한다. 설계만 전달하면 남은 실행 검사를 보고한다.
 
 코드 리뷰가 적용되면 [클라이언트 실행 결함 리뷰](references/verification/references/client-runtime-review.md)를 읽고 `UI-01`~`UI-08` 각각을 판정표에 기록한다. 적용되는 규칙은 필수이고, 무관한 규칙은 이유와 함께 N/A로 묶을 수 있다. `existing`은 이 단계에서 판정한다. `changes`는 적용 행에 기대 동작(`expected`)을 쓰고 구현 후 확인할 항목을 UNVERIFIED로 둔다. 이 UI 행은 S5에서 계획으로 인정하고 S6에서 최종 판정한다.
 
@@ -88,7 +110,7 @@ PDF에서 가져온 요소가 있으면 해당 쪽의 캡처를 출처 보드의
 
 ### S6 구현·애프터
 
-S4에서 정한 배경색·문구·정보 순서를 바꿨거나 PDF를 근거로 삼았다면, 선택 시안과 같은 폭의 실제 화면을 비교해 유지한 결정과 달라진 부분을 기록한다.
+S4에서 정한 배경색·문구·정보 순서를 바꿨거나 PDF를 근거로 삼았다면, 선택 시안과 같은 폭의 실제 화면을 비교해 유지한 결정과 달라진 부분을 기록한다. `compose.mjs <work> built`가 고른 시안과 구현 화면을 나란히 붙이고, `05-after/built.md`에 색, 글꼴, 간격, 정보 순서가 유지됐는지 적는다.
 
 실제 변경 후 S1의 적용 규칙을 같은 조건에서 확인한다. 시안에서 이미 확인한 항목도 구현 화면과 대조한다. 판정표에는 실제 관찰과 `05-after/` 아래의 근거 파일을 남긴다. 저장 성공이나 재시도처럼 화면만으로 알 수 없는 결과는 요청·저장 기록으로 확인한다.
 
@@ -98,7 +120,7 @@ S4에서 정한 배경색·문구·정보 순서를 바꿨거나 PDF를 근거�
 
 ### S7 보고
 
-보고서에서 계약·판정표와 시안 결정표(시안 비교를 수행한 경우)를 상대 링크로 연결한다. 남은 미확인 범위, 기대한 결과와 실제 관찰을 구분해 보고한다.
+보고서에서 계약·판정표와 시안 결정표(시안 비교를 수행한 경우)를 상대 링크로 연결한다. 남은 미확인 범위, 기대한 결과와 실제 관찰을 구분해 보고한다. 변경 표에는 변경마다 `changeID`, 사용자 문제, 근거 파일, 바꾼 곳, 확인, 남은 한계를 한 줄로 잇는다. 구현했으면 과업마다 이전과 이후를 같은 방법으로 확인해 적고, 못 쟀으면 미측정이라고 적는다. ‘미확인’ 절은 비울 수 없다.
 
 `06-report.md`와 대화창 보고에 출처 보드, 비포·시안 비교판, 비포·애프터 쌍을 **이미지로** 본문에 넣는다. 파일 경로만 주고 끝내지 않는다. 산출물은 저장소 브랜치·PR로 올리고 링크를 준다. 게이트 출력의 `RESULT:` 줄을 붙인다. 링크는 실제로 열리는 PR·브랜치여야 한다.
 

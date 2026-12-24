@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { COMMON_RULES, loadGuardrails } from '../skills/task-first-frontend/scripts/guardrails.mjs';
-import { boardText, check, edit, fixture, picture, refs, review, reviewDoc, run, skill, stateDoc } from './helpers.mjs';
+import { TRACE, boardText, check, edit, fixture, picture, refs, review, reviewDoc, run, skill, stateDoc, verdictReview } from './helpers.mjs';
 
 test('S1 requires the state design ledger entry and an explicit review decision', t => {
   check(fixture(t, { omitDoc: stateDoc }), 1, /required reading for S1.*state-design\.md/);
@@ -60,10 +60,13 @@ test('common rules cannot be excluded because a topic sounds like an Apple featu
   const w = fixture(t, { common: true, review: 'none' });
   edit(w, '00-contract.md', 'scope: small-fix', 'scope: implement');
   check(w, 1);
+  edit(w, '00-contract.md', /\| (F-02[^|]*) \| runtime/, '| $1 | design');
+  check(w, 1, /F-02: this rule is proved by running it/);
+  edit(w, '00-contract.md', /\| (F-02[^|]*) \| design/, '| $1 | runtime');
   edit(w, '00-contract.md', ', I-10, I-11', '');
   fs.appendFileSync(path.join(w, '00-contract.md'), '\n| I-10, I-11 | no | There is no VoiceOver feature |');
   check(w, 1, /I-10: common rule for every screen/);
-  edit(w, '00-contract.md', '| I-10, I-11 | no | There is no VoiceOver feature |', '| I-10 | design | Names are needed |\n| I-11 | exception | Wall display without any input |');
+  edit(w, '00-contract.md', '| I-10, I-11 | no | There is no VoiceOver feature |', '| I-10 | runtime | Names are needed |\n| I-11 | exception | Wall display without any input |');
   check(w, 1);
 });
 
@@ -145,6 +148,11 @@ test('normal redesign traces a payment rule through alternatives, selection, ver
   save('06-report.md', report.join('\n'));
   edit(w, '00-contract.md', 'scope: implement', 'scope: design-only');
   edit(w, '00-contract.md', 'client_review: changes', 'client_review: existing');
+  check(w, 5, /04-verdict-review\.md missing/);
+  verdictReview(w);
+  check(w, 5);
+  check(w, 7, /must say that the UI is 미검증/);
+  fs.appendFileSync(path.join(w, '06-report.md'), '\n설계만 했고 UI는 미검증이다.\n[검토](04-verdict-review.md)\n' + TRACE.join('\n'));
   check(w, 7);
   edit(w, '00-contract.md', 'scope: design-only', 'scope: implement');
   edit(w, '00-contract.md', 'client_review: existing', 'client_review: changes');
@@ -152,6 +160,17 @@ test('normal redesign traces a payment rule through alternatives, selection, ver
   save('05-after/payment.log', 'T-17 fixture: decline shown, order unpaid, retry available');
   edit(w, '04-verdicts.md', 'Simulate a decline | UNVERIFIED | browser-evidence.md | |',
     'Order remained unpaid after decline | PASS | browser-evidence.md | 05-after/payment.log |');
-  fs.appendFileSync(path.join(w, '06-report.md'), `\n![after](05-after/after-form-${width}.png)`);
+  check(w, 6, /00-contract\.md changed after this review/);
+  verdictReview(w);
+  check(w, 6, /built-320\.png missing/);
+  run('compose.mjs', w, 'built');
+  check(w, 6, /05-after\/built\.md/);
+  save('05-after/built.md', ['| 항목 | 시안 | 구현 | 판단 |', '| --- | --- | --- | --- |', ...['색', '글꼴', '간격', '정보 순서'].map((k) => `| ${k} | 시안의 ${k} | 구현의 ${k} | 같음 |`)].join('\n'));
+  check(w, 6);
+  fs.appendFileSync(path.join(w, '06-report.md'), `\n![after](05-after/after-form-${width}.png)\n![built](05-after/built-${width}.png)`);
+  check(w, 7, /table 과업 \| 이전 \| 이후 \| 확인 방법 missing/);
+  fs.appendFileSync(path.join(w, '06-report.md'), '\n\n| 과업 | 이전 | 이후 | 확인 방법 |\n| --- | --- | --- | --- |\n| T1 | 두 번 스크롤 | 첫 화면에서 찾음 | 같은 주문으로 직접 해 봄 |');
   check(w, 7);
+  edit(w, '06-report.md', '02-refs/ref-0.png', '참고 화면');
+  check(w, 7, /C-01 must name an existing reference/);
 });

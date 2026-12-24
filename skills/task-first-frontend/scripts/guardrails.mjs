@@ -30,6 +30,11 @@ export function loadGuardrails(skill) {
   return rules;
 }
 
+// rule id -> 재기 | 실행 | 검토 (references/guardrails/rule-tests.md)
+export function loadTests(skill) {
+  return new Map([...fs.readFileSync(path.join(skill, 'references/guardrails/rule-tests.md'), 'utf8').matchAll(/^\| ([FPCIT]-\d{2}) \| (재기|실행|검토) \|/gm)].map((m) => [m[1], m[2]]));
+}
+
 export function readScope(md, topicKeys, rules, fail, warn = () => {}, smallFix = false) {
   const scope = new Map();
   const table = findTable(parseTables(md), ['rule_id', 'applicability', 'reason']);
