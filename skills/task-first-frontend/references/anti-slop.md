@@ -71,7 +71,8 @@ FAIL: 제출한 이미지가 원본을 연 화면과 2% 넘게 다름, 화면보
 | `W-EMOJI` | 화면 글자에 이모지가 있음. 아이콘 묶음이나 글자로 바꾼다 |
 | `W-GRADIENT` | 강한 색 두 가지 이상을 잇는 그라데이션 |
 | `W-STRIP` | 상자 왼쪽 끝에 따로 넣은 좁은 색 띠 |
-| `W-SMALL` | 12px보다 작은 글자 |
+| `W-SMALL` | 넓은 화면에서 14px, 700px보다 좁은 화면에서 15px보다 작은 글자 ([F-11](guardrails/references/rules-foundations.md)) |
+| `W-TARGET` | 700px보다 좁은 화면에서 44×44px보다 작은 버튼·링크·입력칸. 문장 안 링크는 제외 ([F-05](guardrails/references/rules-foundations.md)) |
 | `W-FOCUS` | `outline`을 지우고 다른 초점 표시를 두지 않음 |
 
 ### 정적 검사

@@ -865,7 +865,8 @@ async function checkRendered(ids, dir) {
         if (m.low.length) fail(`alt ${id}: ${m.low.length} text(s) below contrast 4.5 (large text 3) ${at}: ${few(m.low)}`);
         if (m.unresolved) info(`alt ${id}: ${m.unresolved} text(s) on an image or gradient ${at}; check their contrast by eye`);
         if (m.strips.length) hit('W-STRIP', `colored strip on the left edge ${at}: ${few(m.strips)}`, m.strips.length);
-        if (m.small.length) hit('W-SMALL', `${m.small.length} text(s) under 12px ${at}: ${few(m.small)}`, m.small.length);
+        if (m.small.length) hit('W-SMALL', `${m.small.length} text(s) under ${w < 700 ? 15 : 14}px (F-11) ${at}: ${few(m.small)}`, m.small.length);
+        if (m.targets.length) hit('W-TARGET', `${m.targets.length} control(s) smaller than 44x44px (F-05) ${at}: ${few(m.targets)}`, m.targets.length);
         if (m.dots.length > 4) hit('W-DOT', `${m.dots.length} lines join facts with a middle dot ${at}: ${few(m.dots)}`, m.dots.length);
         if (m.emoji.length) hit('W-EMOJI', `emoji used in the interface ${at}: ${few(m.emoji)}`, m.emoji.length);
         if (m.gradients.length) hit('W-GRADIENT', `gradient between strong colors ${at}: ${few(m.gradients)}`, m.gradients.length);

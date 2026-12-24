@@ -52,6 +52,8 @@ const S4 = {
   'uneven spacing': [(w) => css(w, 'button{padding:7px 13px 5px 11px}li{margin:3px 0 9px}'), /FAIL W-SPACING/],
   'emoji as icons': [(w) => body(w, '<p>📚 책나무 ✨ 질문 🚀 시작</p>'), /FAIL W-EMOJI/],
   'unreadable gray text': [(w) => body(w, '<p style="color:#d0d0d0;font-size:9px">읽기 어려운 글</p>'), /below contrast[\s\S]*FAIL W-SMALL/],
+  'text below the F-11 floor': [(w) => body(w, '<p style="font-size:13px">보조 설명 글자</p>'), /FAIL W-SMALL .*under 14px/],
+  'touch target below the F-05 floor': [(w) => body(w, '<button style="padding:4px 8px">닫기</button>'), /FAIL W-TARGET .*44x44px/],
   'focus outline removed': [(w) => css(w, 'button{outline:none}'), /FAIL W-FOCUS/],
   'installed font only': [(w) => edit(w, '03-alts/boards/board.md', /^\| all \| W-FONT.*$/m, ''), /FAIL W-FONT/],
   'warning answered with one word': [(w) => edit(w, '03-alts/boards/board.md', '시험용 페이지라 글꼴 파일을 싣지 않는다', '괜찮음'), /needs a W- code and a concrete sentence/],

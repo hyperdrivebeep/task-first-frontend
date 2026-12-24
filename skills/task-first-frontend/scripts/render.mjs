@@ -30,13 +30,13 @@ export function measure() {
     .filter(({ e, r, s }) => r.width > 1 && r.height > 1 && r.right > 0 && r.bottom > 0 && r.left < innerWidth && s.visibility === 'visible' && e.checkVisibility?.({ opacityProperty: true }) !== false);
   // null: the background is an image or gradient, so contrast needs a person
   const backdrop = (e) => { const layers = []; for (let n = e; n; n = n.parentElement) { const s = getComputedStyle(n); if (s.backgroundImage !== 'none') return null; const c = rgba(s.backgroundColor); if (c[3] > 0) layers.push(c); if (c[3] === 1) break; } return layers.reverse().reduce((b, c) => over(c, b), [255, 255, 255, 1]); };
-  const out = { overflow: document.documentElement.scrollWidth - innerWidth, height: document.documentElement.scrollHeight, texts: 0, low: [], unresolved: 0, small: [], dots: [], emoji: [], bars: [], strips: [], gradients: [], stats: [], odd: {} };
+  const out = { overflow: document.documentElement.scrollWidth - innerWidth, height: document.documentElement.scrollHeight, texts: 0, low: [], unresolved: 0, small: [], targets: [], dots: [], emoji: [], bars: [], strips: [], gradients: [], stats: [], odd: {} };
   for (const { e, r, s } of all) {
     const t = own(e);
     if (t) {
       e.setAttribute('data-tff-text', ''); out.texts++;
       const size = px(s.fontSize), off = e.closest('[disabled],[aria-disabled="true"]');
-      if (size < 12) out.small.push([label(e), size]);
+      if (size < (innerWidth < 700 ? 15 : 14)) out.small.push([label(e), size]); // F-11
       if ((t.match(/\s[·•‧∙・]\s/g) || []).length) out.dots.push(label(e));
       if (/\p{Emoji_Presentation}|\p{Emoji}\uFE0F/u.test(t)) out.emoji.push(label(e));
       if (!off) {
@@ -49,6 +49,10 @@ export function measure() {
           if (ratio < (large ? 3 : 4.5) - 0.01) out.low.push([label(e), Math.round(ratio * 100) / 100]);
         }
       }
+    }
+    // F-05: touch size. Links inside a sentence are exempt, and a label counts together with its field.
+    if (innerWidth < 700 && e.matches('a[href],button,[role="button"],summary,select,input:not([type="hidden"]),textarea') && !(s.display === 'inline' && own(e.parentElement))) {
+      const b = (e.closest('label') || e).getBoundingClientRect(); if (b.width < 43.5 || b.height < 43.5) out.targets.push(label(e) + ' ' + Math.round(b.width) + 'x' + Math.round(b.height));
     }
     const L = px(s.borderLeftWidth), lc = rgba(s.borderLeftColor);
     if (L >= 2 && !/none|hidden/.test(s.borderLeftStyle) && lc[3] > 0.1 && r.height >= 16 && r.width > L * 2 && [s.borderTopWidth, s.borderRightWidth, s.borderBottomWidth].every((v) => px(v) < L)) out.bars.push(label(e) + ' ' + L + 'px');
