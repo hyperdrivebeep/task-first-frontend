@@ -12,6 +12,20 @@
 | 근거 확인이 필요할 때만 | [references/coverage.md](references/coverage.md), [references/catalog/](references/catalog/) | 카탈로그는 증거 자료이며 규칙이 아니다. 통째로 읽어야 하면 S0의 분할 읽기 규칙을 따른다 |
 | 참고 사례 | [references/paper-check-gounmaeum.md](references/paper-check-gounmaeum.md), [paper-source-evidence.md](references/paper-source-evidence.md) | 소스만 읽은 점검이 UNVERIFIED로 남는 방식의 예 |
 
+## 모든 화면의 공통 규칙 43개
+
+어떤 화면이든 적용한다. 주제 이름이 애플 기능처럼 보여도 "그 기능이 없다"는 이유로 빼지 않는다. 예를 들어 I-10의 주제는 VoiceOver지만, 뜻은 화면을 읽어 주는 기능으로도 버튼의 이름과 상태를 알 수 있어야 한다는 것이다.
+
+| 묶음 | 규칙 |
+| --- | --- |
+| 읽기 | F-03, F-04, F-11, F-12, F-13, F-14, F-19, F-20, F-22 |
+| 순서와 배치 | F-01, F-02, F-15, F-16, F-17, F-18, F-25, C-18, C-24, C-26 |
+| 말 | F-26, F-36, F-37, F-42 |
+| 누르기와 입력 | F-05, F-06, C-01, C-02, C-03, I-03, I-04, I-05, I-06, I-08, I-09, I-10, I-11 |
+| 상태와 돌아오기 | P-01, P-04, P-05, P-13, F-38, F-39, F-41 |
+
+계약에 `no`로 적으면 FAIL이다. 정말 맞지 않는 화면이면 그 규칙만 `exception` 한 행으로 적고 이유를 쓴다. `small-fix`에서는 WARN이다. 나머지 147개는 그 기능이 화면에 있을 때 적용한다.
+
 ## 이 스킬과의 관계
 
 - S1에서 190개 규칙의 적용 여부와 이유를 계약에 적는다. 선언한 기능 주제의 규칙은 개별 예외 사유가 있어야 제외할 수 있다. S4의 시안별 결정, S5의 검증 문서·기대값, S6의 구현 근거는 같은 규칙 ID를 사용한다. [작업 폴더 형식](../work-folder.md#가드레일-적용-범위)

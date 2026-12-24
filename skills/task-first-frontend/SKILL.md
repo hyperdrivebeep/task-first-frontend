@@ -38,7 +38,7 @@ description: "Design or substantially redesign a frontend from actual code, user
 
 ### S1 계약
 
-코드와 화면에서 실제로 다룰 기능·입력 방식을 찾아 `guardrail_topics`에 기록한다. [가드레일 규칙집](references/guardrails/README.md)에서 190개 ID를 한 번씩 검토해 `00-contract.md`에 적용 시점(설계 또는 실행), 제외 또는 미확인과 그 이유를 적는다. 기초·패턴 규칙집은 항상 읽고, 해당되는 컴포넌트·입력·도메인 규칙집도 이 단계에서 읽는다. 같은 조건으로 제외할 ID는 한 행에 묶는다. S2 관찰이나 구현으로 기능 범위가 달라지면 계약부터 갱신한다. [기능 키·표 양식·기존 작업 재개](references/work-folder.md#가드레일-적용-범위)
+코드와 화면에서 실제로 다룰 기능·입력 방식을 찾아 `guardrail_topics`에 기록한다. [가드레일 규칙집](references/guardrails/README.md)에서 190개 ID를 한 번씩 검토해 `00-contract.md`에 적용 시점(설계 또는 실행), 제외 또는 미확인과 그 이유를 적는다. 기초·패턴 규칙집은 항상 읽는다. 시안이나 구현 작업이면 공통 규칙이 들어 있는 컴포넌트·입력 규칙집도 읽고, 도메인 규칙집은 해당될 때 읽는다. 같은 조건으로 제외할 ID는 한 행에 묶는다. [모든 화면의 공통 규칙 43개](references/guardrails/README.md#모든-화면의-공통-규칙-43개)는 `no`로 제외할 수 없다. 나머지는 주제 이름이 아니라 규칙 문장을 읽고 판단한다. S2 관찰이나 구현으로 기능 범위가 달라지면 계약부터 갱신한다. [기능 키·표 양식·기존 작업 재개](references/work-folder.md#가드레일-적용-범위)
 
 [상태별 안내와 다음 행동](references/verification/references/state-design.md)을 읽고 계약의 ‘상태’ 절에 변경과 관련된 상태, 화면에 보일 내용, 가능한 다음 행동, 나타나면 안 되는 표시나 요청을 적는다. 예를 들어 저장 실패 시 작성값을 보존하고 재시도를 제공하며 성공 안내는 표시하지 않는다.
 

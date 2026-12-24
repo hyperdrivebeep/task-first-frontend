@@ -594,7 +594,7 @@ function s1() {
   if (ok) pass(`contract: widths ${c.widths.join(',')}, screens ${c.screens.join(',')}, tasks ${c.tasks.join(',')}, scope ${c.scope}`);
   contract = c;
   guardrailRules = loadGuardrails(SKILL_ROOT);
-  ruleScope = readScope(md, kv.guardrail_topics, guardrailRules, fail, warn);
+  ruleScope = readScope(md, kv.guardrail_topics, guardrailRules, fail, warn, c.scope === 'small-fix');
 }
 function needContract(what) { if (!contract) { fail(`${what}: cannot check without a valid 00-contract.md`); return false; } return true; }
 

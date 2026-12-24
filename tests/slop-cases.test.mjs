@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { COMMON_RULES } from '../skills/task-first-frontend/scripts/guardrails.mjs';
 import { findChrome } from '../skills/task-first-frontend/scripts/browser.mjs';
 import { decodePng } from '../skills/task-first-frontend/scripts/pixels.mjs';
 import { boardText, check, edit, encodePng, fixture, picture, refs, review, run } from './helpers.mjs';
@@ -25,7 +26,7 @@ const ALTS = {
 };
 let base;
 function buildBase(t) {
-  const w = fixture(t, { review: 'none', reason: 'Design only' });
+  const w = fixture(t, { review: 'none', reason: 'Design only', common: true });
   edit(w, '00-contract.md', 'widths: 320', 'widths: 1440, 390');
   edit(w, '00-contract.md', 'scope: small-fix', 'scope: design-only\nalternatives: 2\nalternatives_reason: 두 안만 비교\ntypical_scale: 문안 4건');
   edit(w, '00-contract.md', 'ref_tags: screens', 'ref_tags: paywall');
@@ -35,7 +36,7 @@ function buildBase(t) {
   for (const [id, [extra, parts]] of Object.entries(ALTS)) for (let n = 1; n <= parts.length; n++) { write(w, `03-alts/alt-${id}.html`, page(extra, parts.slice(0, n))); run('render.mjs', w, 'step', id, n); }
   // the fixture draws its sections in one go, so give the log the pace of real work
   write(w, '03-alts/steps/log.json', JSON.stringify(JSON.parse(read(w, '03-alts/steps/log.json')).map((e, i) => ({ ...e, at: new Date(Date.UTC(2026, 10, 25, 1, i * 5)).toISOString() }))));
-  write(w, '03-alts/boards/board.md', boardText(['a', 'b'], ['| F-01 | all | 첫 화면 맨 위에 승인할 문안을 둔다 |'], '| alt | warn | 이유 |\n| --- | --- | --- |\n| all | W-FONT | 시험용 페이지라 글꼴 파일을 싣지 않는다 |'));
+  write(w, '03-alts/boards/board.md', boardText(['a', 'b'], [`| ${COMMON_RULES.join(', ')} | all | 첫 화면 맨 위에 승인할 문안을 둔다 |`], '| alt | warn | 이유 |\n| --- | --- | --- |\n| all | W-FONT | 시험용 페이지라 글꼴 파일을 싣지 않는다 |'));
   run('render.mjs', w, 'final'); run('compose.mjs', w, 'all'); review(w);
   return w;
 }

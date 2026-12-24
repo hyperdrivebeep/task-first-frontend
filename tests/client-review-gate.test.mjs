@@ -3,15 +3,15 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { loadGuardrails } from '../skills/task-first-frontend/scripts/guardrails.mjs';
+import { COMMON_RULES, loadGuardrails } from '../skills/task-first-frontend/scripts/guardrails.mjs';
 import { boardText, check, edit, fixture, picture, refs, review, reviewDoc, run, skill, stateDoc } from './helpers.mjs';
 
 test('S1 requires the state design ledger entry and an explicit review decision', t => {
   check(fixture(t, { omitDoc: stateDoc }), 1, /required reading for S1.*state-design\.md/);
   check(fixture(t, { review: '' }), 1, /set client_review in 00-contract/);
   check(fixture(t, { review: 'none', reason: '' }), 1, /set client_review_reason/);
-  check(fixture(t, { scope: 'design-only' }), 1, /design-only cannot verify implementation/);
-  check(fixture(t, { scope: 'design-only', review: 'existing' }), 1);
+  check(fixture(t, { scope: 'design-only', common: true }), 1, /design-only cannot verify implementation/);
+  check(fixture(t, { scope: 'design-only', review: 'existing', common: true }), 1);
 });
 
 test('copy-only changes pass S6 without runtime reading or UI rows', t => {
@@ -53,6 +53,18 @@ test('S1 accounts for all 190 rules, checks declared topics and reads selected r
   check(w, 1);
   edit(w, '00-contract.md', /\| T-17 \| exception[^\n]+\n/, '');
   check(w, 1, /missing guardrail decisions: T-17/);
+});
+
+test('common rules cannot be excluded because a topic sounds like an Apple feature', t => {
+  assert.equal(new Set(COMMON_RULES).size, 43);
+  const w = fixture(t, { common: true, review: 'none' });
+  edit(w, '00-contract.md', 'scope: small-fix', 'scope: implement');
+  check(w, 1);
+  edit(w, '00-contract.md', ', I-10, I-11', '');
+  fs.appendFileSync(path.join(w, '00-contract.md'), '\n| I-10, I-11 | no | There is no VoiceOver feature |');
+  check(w, 1, /I-10: common rule for every screen/);
+  edit(w, '00-contract.md', '| I-10, I-11 | no | There is no VoiceOver feature |', '| I-10 | design | Names are needed |\n| I-11 | exception | Wall display without any input |');
+  check(w, 1);
 });
 
 test('the draft includes every source ID once and leaves applicability for the agent', () => {
@@ -108,7 +120,7 @@ test('S6 rejects planned payment checks and design-only evidence; S7 preserves t
 
 test('normal redesign traces a payment rule through alternatives, selection, verification and report', t => {
   if (spawnSync('ffmpeg', ['-version']).status !== 0) return t.skip('comparison board rendering needs FFmpeg');
-  const w = fixture(t, { payment: true, review: 'changes', verdict: 'PASS', evidence: 'Request guard verified' });
+  const w = fixture(t, { payment: true, common: true, review: 'changes', verdict: 'PASS', evidence: 'Request guard verified' });
   const width = 320, height = 200;
   const save = (name, data) => fs.writeFileSync(path.join(w, name), data);
   edit(w, '00-contract.md', 'scope: small-fix', 'scope: implement\nalternatives: 2\nalternatives_reason: compare two variants\nalt_source: imagegen\ntypical_scale: 주문 3건');
@@ -117,7 +129,7 @@ test('normal redesign traces a payment rule through alternatives, selection, ver
   refs(w, width, height);
   const boardFile = '03-alts/boards/board.md';
   for (const [i, alt] of ['a', 'b'].entries()) save('03-alts/alt-' + alt + '-' + width + '.png', picture(width, height, 20 + i));
-  save(boardFile, boardText(['a', 'b'], ['| F-01, T-16 | all | Show order total before approval |', '| T-17 | a | Reserve space for decline and retry |']));
+  save(boardFile, boardText(['a', 'b'], [`| ${COMMON_RULES.filter(id => id !== 'F-01').join(', ')} | all | Shared screen decisions |`, '| F-01, T-16 | all | Show order total before approval |', '| T-17 | a | Reserve space for decline and retry |']));
   run('compose.mjs', w, 'all');
   check(w, 4, /need 2 fresh reviewers/);
   review(w);

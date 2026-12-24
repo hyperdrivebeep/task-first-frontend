@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
-import { loadGuardrails } from '../skills/task-first-frontend/scripts/guardrails.mjs';
+import { COMMON_RULES, loadGuardrails } from '../skills/task-first-frontend/scripts/guardrails.mjs';
 
 export const skill = fileURLToPath(new URL('../skills/task-first-frontend/', import.meta.url));
 export const gate = path.join(skill, 'scripts/gate.mjs');
@@ -19,6 +19,7 @@ export const docs = [
   'guardrails/references/rules-foundations.md', 'guardrails/references/rules-patterns.md',
   'guardrails/references/standards-and-scope.md', 'verification/SKILL.source.md',
   reviewDoc, 'implementation-and-validation.md', 'verification/references/browser-evidence.md',
+  'guardrails/references/rules-components.md', 'guardrails/references/rules-inputs.md',
   'guardrails/references/rules-technologies.md', 'verification/references/usability-review.md',
 ];
 export const uiIds = Array.from({ length: 8 }, (_, i) => 'UI-0' + (i + 1));
@@ -66,7 +67,7 @@ export function refs(work, w, h) {
 
 export function fixture(t, { review = 'changes', reason = 'Save request handling', scope = 'small-fix',
                       omitDoc, omitUi, verdict = 'UNVERIFIED', expected = 'Only B remains selected',
-                      evidence = 'Reverse the two responses', applies = 'required', payment = false } = {}) {
+                      evidence = 'Reverse the two responses', applies = 'required', payment = false, common = false } = {}) {
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'task-first-review-test-'));
   t.after(() => {
     assert.equal(path.dirname(work), path.resolve(os.tmpdir()));
@@ -81,7 +82,8 @@ export function fixture(t, { review = 'changes', reason = 'Save request handling
   });
   write('reading-ledger.md', ['| path | total_lines | last_line_read | method |', '| --- | --- | --- | --- |', ...ledger].join('\n'));
   const catalog = [...loadGuardrails(skill).keys()];
-  const excluded = catalog.filter(id => id !== 'F-01' && !(payment && ['T-16', 'T-17'].includes(id)));
+  const shared = common ? COMMON_RULES.filter(id => id !== 'F-01') : [];
+  const excluded = catalog.filter(id => id !== 'F-01' && !shared.includes(id) && !(payment && ['T-16', 'T-17'].includes(id)));
   write('00-contract.md', [
     '```gate', 'widths: 320', 'widths_reason: test fixture', 'screens: form', 'tasks: T1',
     'existing_ui: yes', 'ref_tags: screens', 'scope: ' + scope, 'client_review: ' + review,
@@ -90,6 +92,7 @@ export function fixture(t, { review = 'changes', reason = 'Save request handling
     '| rule_id | applicability | reason |', '| --- | --- | --- |',
     '| F-01 | design | The person must find the first action |',
     ...(payment ? ['| T-16 | design | Order total before payment |', '| T-17 | runtime | Confirm settlement |'] : []),
+    ...(common ? [`| ${shared.join(', ')} | design | Holds for every screen |`] : []),
     `| ${excluded.join(', ')} | no | Outside this synthetic scope |`,
   ].join('\n'));
   for (const [dir, prefix, seed] of [['01-before', 'before', 1], ['05-after', 'after', 2]]) {
@@ -100,8 +103,9 @@ export function fixture(t, { review = 'changes', reason = 'Save request handling
   const requiredIds = fs.readdirSync(ruleDir).filter(name => name.startsWith('rules-')).flatMap(name =>
     [...fs.readFileSync(path.join(ruleDir, name), 'utf8').matchAll(/^- \[([FP]-\d{2})\]/gm)].map(match => match[1]));
   const rows = ['| rule_id | applies | expected | evidence | verdict | method | proof |', '| --- | --- | --- | --- | --- | --- | --- |',
-    `| ${requiredIds.filter(id => id !== 'F-01').join(', ')} | no | | Outside this fixture | N/A | | |`,
+    `| ${requiredIds.filter(id => id !== 'F-01' && !shared.includes(id)).join(', ')} | no | | Outside this fixture | N/A | | |`,
     '| F-01 | required | Save action visible | Save button visible at entry | PASS | usability-review.md | 05-after/after-form-320.png |'];
+  if (common) rows.push(`| ${shared.join(', ')} | required | Holds on this screen | Checked on the fixture screen | PASS | usability-review.md | 05-after/after-form-320.png |`);
   if (payment) rows.push(
     '| T-16 | required | Total visible | Total shown above pay button | PASS | usability-review.md | 05-after/after-form-320.png |',
     '| T-17 | required | Decline offers retry | Simulate a decline | UNVERIFIED | browser-evidence.md | |');
