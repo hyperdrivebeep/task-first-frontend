@@ -19,16 +19,16 @@ const body = (w, html) => edit(w, '03-alts/alt-a.html', '</main>', html + '</mai
 
 const STYLE = '*{box-sizing:border-box}body{margin:0;font:16px/1.5 sans-serif;color:#222;background:#fff}main{padding:24px}h1{font-size:28px;margin:0 0 16px}ul{margin:0;padding:0;list-style:none}li{padding:12px 0;border-bottom:1px solid #ddd}button{padding:12px 20px;font:inherit;background:#1d4f91;color:#fff;border:0}';
 const page = (extra, sections) => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>${STYLE}${extra}</style><main>${sections.join('')}</main>`;
-const LIST = '<ul>' + ['김서연 북토킹 문안', '박도윤 책나무 기록', '이하린 수학 문안', '최지우 결석 확인'].map((s) => `<li>${s}</li>`).join('') + '</ul>';
+const LIST = '<ul>' + ['머그컵 주문 확인', '원목 의자 배송 지연', '스탠드 조명 교환 요청', '화분 재입고 문의'].map((s) => `<li>${s}</li>`).join('') + '</ul>';
 const ALTS = {
-  a: ['', ['<h1>승인할 문안 4건</h1>', LIST, '<p><button>첫 문안 읽기</button></p>']],
-  b: ['main{display:grid;grid-template-columns:1fr 2fr;gap:32px}section{padding:24px;background:#eef2f6;min-height:480px}@media(max-width:600px){main{display:block}}', ['<nav>오늘 수업<br>학생<br>문안</nav>', '<section><h1>김서연에게 보낼 글</h1><p>시간 가게를 읽고 자기 시간을 어디에 쓰고 싶은지 말했습니다.</p></section>', '<p><button>승인하기</button></p>']],
+  a: ['', ['<h1>처리할 주문 4건</h1>', LIST, '<p><button>첫 주문 열기</button></p>']],
+  b: ['main{display:grid;grid-template-columns:1fr 2fr;gap:32px}section{padding:24px;background:#eef2f6;min-height:480px}@media(max-width:600px){main{display:block}}', ['<nav>오늘 주문<br>고객<br>배송</nav>', '<section><h1>원목 의자 배송 지연</h1><p>창고에서 다리 부품이 하루 늦게 도착해 출고가 내일로 밀렸습니다.</p></section>', '<p><button>새 도착일 알리기</button></p>']],
 };
 let base;
 function buildBase(t) {
   const w = fixture(t, { review: 'none', reason: 'Design only', common: true });
   edit(w, '00-contract.md', 'widths: 320', 'widths: 1440, 390');
-  edit(w, '00-contract.md', 'scope: small-fix', 'scope: design-only\nalternatives: 2\nalternatives_reason: 두 안만 비교\ntypical_scale: 문안 4건');
+  edit(w, '00-contract.md', 'scope: small-fix', 'scope: design-only\nalternatives: 2\nalternatives_reason: 두 안만 비교\ntypical_scale: 주문 4건');
   edit(w, '00-contract.md', 'ref_tags: screens', 'ref_tags: paywall');
   fs.rmSync(path.join(w, '01-before'), { recursive: true });
   for (const [i, [x, h]] of [[1440, 900], [390, 844]].entries()) write(w, `01-before/before-form-${x}.png`, picture(x, h, 30 + i));
@@ -36,7 +36,7 @@ function buildBase(t) {
   for (const [id, [extra, parts]] of Object.entries(ALTS)) for (let n = 1; n <= parts.length; n++) { write(w, `03-alts/alt-${id}.html`, page(extra, parts.slice(0, n))); run('render.mjs', w, 'step', id, n); }
   // the fixture draws its sections in one go, so give the log the pace of real work
   write(w, '03-alts/steps/log.json', JSON.stringify(JSON.parse(read(w, '03-alts/steps/log.json')).map((e, i) => ({ ...e, at: new Date(Date.UTC(2026, 10, 25, 1, i * 5)).toISOString() }))));
-  write(w, '03-alts/boards/board.md', boardText(['a', 'b'], [`| ${COMMON_RULES.join(', ')} | all | 첫 화면 맨 위에 승인할 문안을 둔다 |`], '| alt | warn | 이유 |\n| --- | --- | --- |\n| all | W-FONT | 시험용 페이지라 글꼴 파일을 싣지 않는다 |'));
+  write(w, '03-alts/boards/board.md', boardText(['a', 'b'], [`| ${COMMON_RULES.join(', ')} | all | 첫 화면 맨 위에 처리할 주문을 둔다 |`], '| alt | warn | 이유 |\n| --- | --- | --- |\n| all | W-FONT | 시험용 페이지라 글꼴 파일을 싣지 않는다 |'));
   run('render.mjs', w, 'final'); run('compose.mjs', w, 'all'); review(w);
   return w;
 }
@@ -48,10 +48,10 @@ const S4 = {
   'badge on every item': [(w) => { css(w, '.p{border-radius:999px;background:#6d4aff;color:#fff}'); body(w, '<span class="p">대기</span>'.repeat(8)); }, /FAIL W-PILL/],
   'purple to blue gradient': [(w) => { css(w, '.g{height:80px;background:linear-gradient(90deg,#7c3aed,#2563eb)}'); body(w, '<div class="g"></div>'); }, /FAIL W-GRADIENT/],
   'cream page': [(w) => css(w, 'body{background:#f4f1ea}'), /FAIL W-CREAM/],
-  'facts joined with middle dots': [(w) => body(w, '<p>북토킹 · 시간 가게 · 김서연 선생님 · 6:12</p>'.repeat(40)), /FAIL W-DOT/],
-  'four equal number cards': [(w) => { css(w, '.s{border-radius:16px;box-shadow:0 4px 12px rgba(0,0,0,.1);padding:16px}'); body(w, '<div class="s"><small>학생 수</small><b>93</b></div>'.repeat(4)); }, /FAIL W-STAT/],
+  'facts joined with middle dots': [(w) => body(w, '<p>머그컵 · 2개 · 서울 창고 · 6:12</p>'.repeat(40)), /FAIL W-DOT/],
+  'four equal number cards': [(w) => { css(w, '.s{border-radius:16px;box-shadow:0 4px 12px rgba(0,0,0,.1);padding:16px}'); body(w, '<div class="s"><small>주문 수</small><b>93</b></div>'.repeat(4)); }, /FAIL W-STAT/],
   'uneven spacing': [(w) => css(w, 'button{padding:7px 13px 5px 11px}li{margin:3px 0 9px}'), /FAIL W-SPACING/],
-  'emoji as icons': [(w) => body(w, '<p>📚 책나무 ✨ 질문 🚀 시작</p>'), /FAIL W-EMOJI/],
+  'emoji as icons': [(w) => body(w, '<p>📦 주문 ✨ 추천 🚀 시작</p>'), /FAIL W-EMOJI/],
   'unreadable gray text': [(w) => body(w, '<p style="color:#d0d0d0;font-size:9px">읽기 어려운 글</p>'), /below contrast[\s\S]*FAIL W-SMALL/],
   'text below the F-11 floor': [(w) => body(w, '<p style="font-size:13px">보조 설명 글자</p>'), /FAIL W-SMALL .*under 14px/],
   'touch target below the F-05 floor': [(w) => body(w, '<button style="padding:4px 8px">닫기</button>'), /FAIL W-TARGET .*44x44px/],

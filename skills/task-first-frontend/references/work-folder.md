@@ -147,7 +147,7 @@ node skills/task-first-frontend/scripts/guardrails.mjs
 ## 경고 사유
 | alt | warn | 이유 |
 | --- | --- | --- |
-| a | W-ACCENT | 노랑은 학부모가 받을 카카오톡 미리보기의 실제 색이다 |
+| a | W-ACCENT | 노랑은 배송 지연을 알리는 기존 상태 색이라 그대로 쓴다 |
 
 ## 완성도 기준
 | alt | fidelity_ref | 맞춘 것 | 아직 다른 것 |
