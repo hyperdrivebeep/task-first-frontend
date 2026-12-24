@@ -67,7 +67,7 @@ Do one full pass over the agreed journey and every applicable state:
 - Fix in-scope failures, then rerun only the checks the fix or an earlier failure touched. A passed, unchanged check stays settled.
 - Report what actually happened and what is still unknown. The UI is not done while any applicable required case is FAIL or UNVERIFIED. A read-only paper review can be complete while saying plainly that the UI is unverified.
 
-Do not claim this method beats an ordinary review without a side-by-side comparison on a fixed case set. The [paper check](references/paper-check-gounmaeum.md) shows five journey questions and their evidence limits, not a proven detection advantage.
+Do not claim this method beats an ordinary review without a side-by-side comparison on a fixed case set.
 
 ## Existing skills and overlap
 

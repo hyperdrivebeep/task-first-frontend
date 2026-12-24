@@ -30,7 +30,7 @@ git clone https://github.com/hyperdrivebeep/task-first-frontend.git
 
 복제한 저장소의 `skills/task-first-frontend` **폴더 전체**를 개인 Codex 스킬 디렉터리 `~/.codex/skills/`에 복사하세요. `CODEX_HOME`을 지정했다면 그 아래의 `skills/`를 사용합니다. 설치가 끝나면 새 Codex 대화에서 `$task-first-frontend`를 호출하세요.
 
-단계 검사에는 **Node.js 18 이상**, 출처 보드와 비교 이미지 생성에는 **PATH에서 실행할 수 있는 FFmpeg**가 필요합니다. 실제 화면 캡처에는 브라우저가 필요하며, 이미지 생성 시안을 요청할 때는 해당 도구를 사용할 수 있어야 합니다.
+단계 검사에는 **Node.js 18 이상**, 출처 보드와 비교 이미지 생성에는 **PATH에서 실행할 수 있는 FFmpeg**가 필요합니다. 시안 HTML을 찍고 검사하려면 Chrome, Edge, Chromium 중 하나가 필요하며(다른 위치에 있으면 `CHROME_PATH`로 지정), 이미지 생성 시안을 요청할 때는 해당 도구를 사용할 수 있어야 합니다.
 
 기업 리포트·피치덱을 참고할 때는 S3에서 [페이지 검색 도구](skills/task-first-frontend/scripts/report-pages.py)로 관련 쪽을 찾고 원본을 확인합니다. S4 출처 보드에는 해당 쪽에서 채택한 부분과 시안에서 바꾼 부분을 나란히 둡니다. PDF 라이브러리 위치, 본문 검색, 이미지 전용 쪽의 OCR과 배치 검색은 [조사 방법](skills/task-first-frontend/references/audit-and-research.md#기업-리포트와-피치덱)에 있습니다.
 
@@ -54,7 +54,7 @@ python skills/task-first-frontend/scripts/report-pages.py search "로고 여백"
 | S1 · 과업 정의 | 누구의 어떤 행동이 끝나야 성공인가? 어떤 데이터·상태·화면 폭으로 비교할까? | `00-contract.md` |
 | S2 · 기존 화면 | 같은 조건에서 현재 사용자는 무엇을 보나? | `01-before/` |
 | S3 · 레퍼런스 | 다른 제품은 이 과업을 어떻게 풀며, 어떤 원리를 가져올 수 있나? | `02-refs/`의 방문 기록과 캡처 |
-| S4 · 시안 비교 | 기본 세 시안은 구조가 어떻게 다르고 각 요소는 어디서 왔나? | `03-alts/`의 시안, 출처 보드, 기존 화면과의 비교판 |
+| S4 · 시안 비교 | 기본 세 시안은 구조가 어떻게 다르고 각 요소는 어디서 왔나? 만들지 않은 검토자가 봐도 쓸 만한가? | `03-alts/`의 시안, 출처 보드, 기존 화면과의 비교판, 검토자 평가지 |
 | S5 · 설계 점검 | 어떤 UI 규칙을 충족했고 어떤 항목을 아직 확인해야 하나? | `04-verdicts.md` |
 | S6 · 구현 | 선택한 시안이 실제 진입 경로에서 동작하나? 같은 상태에서 무엇이 달라졌나? | 제품 코드 변경과 `05-after/` 캡처 |
 | S7 · 보고 | 어떤 변경을 어디서 확인할 수 있나? | 이미지·검증 결과와 브랜치 또는 PR 링크를 담은 `06-report.md` |
@@ -73,7 +73,11 @@ Codex는 각 단계에서 `gate.mjs`를 실행합니다. 예를 들어 저장소
 node skills/task-first-frontend/scripts/gate.mjs ./work --stage 4
 ```
 
-`RESULT: FAIL`이면 출력을 보고 해당 산출물을 고칩니다. 예를 들어 보드를 만든 뒤 시안 이미지를 바꾸면 입력 파일의 해시가 달라져 검사가 실패합니다. 이때 `node skills/task-first-frontend/scripts/compose.mjs ./work all`로 이미지를 다시 합성한 뒤 검사를 실행합니다. 결과가 `PASS`여도, 잘라낸 요소가 실제로 해당 과업에 적합한지는 보드를 보고 판단해야 합니다. [작업 폴더 형식과 검사 기준](skills/task-first-frontend/references/work-folder.md)
+`RESULT: FAIL`이면 출력을 보고 해당 산출물을 고칩니다. 예를 들어 보드를 만든 뒤 시안 이미지를 바꾸면 입력 파일의 해시가 달라져 검사가 실패합니다. 이때 `node skills/task-first-frontend/scripts/compose.mjs ./work all`로 이미지를 다시 합성한 뒤 검사를 실행합니다. 시안을 비교하는 S4에서는 게이트가 HTML을 직접 열어 제출한 사진과 같은지 보고, 색 막대, 가운뎃점 나열, 똑같은 숫자 카드, 낮은 글자 대비처럼 AI가 만든 화면에서 자주 나오는 문제를 잽니다. 점수는 시안을 만든 AI가 아니라 새로 부른 검토자 둘이 매깁니다. [평가 기준](skills/task-first-frontend/references/review-criteria.md)
+
+결과가 `PASS`여도, 잘라낸 요소가 실제로 해당 과업에 적합한지는 보드를 보고 판단해야 합니다. [작업 폴더 형식과 검사 기준](skills/task-first-frontend/references/work-folder.md)
+
+스킬을 고쳤다면 `node --test tests/*.test.mjs`를 실행합니다. 예전에 잘못 통과했던 사례가 다시 통과하지 않는지 확인합니다.
 
 ## 더 읽기
 

@@ -7,6 +7,10 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { isFile, sha256, parseTables, findTable, clean, isEmpty, imageDims, findImage, parseGateBlock, kvList, parseCrop, cropFits, cropKey, boardAltImage } from './lib.mjs';
+import { loadPixels, inkShare, changedShare, layoutLikeness, decodePng } from './pixels.mjs';
+import { openBrowser } from './browser.mjs';
+import { renderAlt, altSource, readStepLog, viewHeight } from './render.mjs';
+import { isThin, checkReviews, checkGithubLink, proofProblem, isImage } from './evidence.mjs';
 import { loadGuardrails, readScope, isApplicable, checkDecisions, column, proofExists } from './guardrails.mjs';
 
 const SKILL_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -43,6 +47,30 @@ function rec(level, msg) {
 }
 const pass = (m) => rec('PASS', m), fail = (m) => rec('FAIL', m), warn = (m) => rec('WARN', m),
   info = (m) => rec('INFO', m), na = (m) => rec('N/A', m);
+
+// A warning that must be answered: fix it, or give the reason in the board.md "경고 사유" table (alt|warn|이유).
+const answers = new Map();
+function loadAnswers(tables) {
+  const t = findTable(tables, ['alt', 'warn', '이유']);
+  for (const row of t?.rows ?? []) {
+    const why = t.get(row, '이유'), code = t.get(row, 'warn').toUpperCase().match(/W-[A-Z]+/)?.[0];
+    if (!code || isThin(why, 10)) { fail(`board.md line ${row.line}: a warning reason needs a W- code and a concrete sentence`); continue; }
+    answers.set(t.get(row, 'alt').toLowerCase().replace(/^alt-/, '') + ' ' + code, why);
+  }
+}
+function soft(code, id, m) {
+  const why = answers.get(id + ' ' + code) || answers.get('all ' + code);
+  if (why) warn(`${code} alt ${id}: ${m} [이유: ${why}]`);
+  else fail(`${code} alt ${id}: ${m}; fix it or explain it in the board.md 경고 사유 table`);
+}
+// A capture that is one flat color shows nothing. Returns false when it failed.
+function checkInk(p) {
+  const img = loadPixels(p);
+  if (!img) { warn(`${rel(p)}: pixels not checked (WebP and interlaced PNG need ffmpeg)`); return true; }
+  const ink = inkShare(img);
+  if (ink < 0.003) { fail(`${rel(p)}: blank capture (${(ink * 100).toFixed(2)}% of the pixels differ from the background)`); return false; }
+  return true;
+}
 
 // ---------- helpers ----------
 const W = (...p) => path.join(work, ...p);
@@ -214,7 +242,7 @@ function isCream(c) {
   const l = (Math.max(c.r, c.g, c.b) + Math.min(c.r, c.g, c.b)) / 510;
   return l >= 0.85 && c.r >= c.g && c.g >= c.b && c.r - c.b >= 8;
 }
-function lintAlternatives(files) {
+function lintAlternatives(files, id) {
   const rules = []; const htmls = []; let rawAll = '';
   for (const f of files) {
     const text = readText(f) ?? '';
@@ -316,7 +344,12 @@ function lintAlternatives(files) {
     const colored = bgColors.length > 0 || (bordered && colorsIn(d.border || d['border-color'] || '').some(isAccent)) || (textColor !== null && isAccent(textColor));
     if (!isPseudo && pill && colored) pillSelectors.push({ r, keys: selectorKeys(r.sel) });
   }
-  if (barFails === 0) pass(`anti-slop: no decorative left/inline-start accent bar in ${files.length} source file(s)${barInfos ? ` (${barInfos} 1px neutral divider(s) reported as INFO)` : ''}`);
+  // utility classes such as border-l-4, border-s-2 or md:border-l-[3px]
+  for (const f of files) for (const m of (readText(f) ?? '').matchAll(/(?<![\w-])border-[ls]-(?:2|4|8|\[(?!1px|0)[^\]]+\])(?![\w-])/g)) { barFails++; fail(`anti-slop: utility class ${m[0]} draws a left bar in ${rel(f)}`); }
+  const noOutline = rules.find((x) => x.decls.some((d) => /^outline(-style|-width)?$/.test(d.prop) && /^(none|0(px)?)$/i.test(d.value)));
+  const ownFocus = rules.some((x) => /:focus(-visible|-within)?\b/.test(x.sel) && x.decls.some((d) => /^(outline|box-shadow|border|background)/.test(d.prop) && !/^(none|0(px)?)$/i.test(d.value)));
+  if (noOutline && !ownFocus) soft('W-FOCUS', id, `outline removed at ${where(noOutline)} without another visible focus style`);
+  if (barFails === 0) pass(`anti-slop: alt ${id}: no decorative left/inline-start accent bar in ${files.length} source file(s)${barInfos ? ` (${barInfos} 1px neutral divider(s) reported as INFO)` : ''}`);
 
   // nested bordered+rounded containers and repeated pills (DOM walk)
   let nested = 0, cardCount = 0; const nestedEx = []; const pillCount = new Map();
@@ -348,21 +381,21 @@ function lintAlternatives(files) {
       if (!VOID.has(tag) && !/\/\s*$/.test(attrs)) stack.push({ tag, card });
     }
   }
-  if (nested > 0) warn(`anti-slop: ${nested} bordered+rounded container(s) nested inside another bordered+rounded container (${cardCount} card-like elements total), e.g. ${nestedEx.join('; ')}`);
+  if (nested > 0) soft('W-NESTED', id, `${nested} bordered+rounded container(s) nested inside another bordered+rounded container (${cardCount} card-like elements total), e.g. ${nestedEx.join('; ')}`);
   else pass(`anti-slop: no nested bordered+rounded containers (${cardCount} card-like elements)`);
   const pillsOver = [...pillCount].filter(([, n]) => n > maxPillRepeat);
-  if (pillsOver.length) warn(`anti-slop: colored pill badge repeated more than ${maxPillRepeat} times: ${pillsOver.map(([s, n]) => `${s} x${n}`).join(', ')}`);
+  if (pillsOver.length) soft('W-PILL', id, `colored pill badge repeated more than ${maxPillRepeat} times: ${pillsOver.map(([s, n]) => `${s} x${n}`).join(', ')}`);
   else pass(`anti-slop: no colored pill repeated more than ${maxPillRepeat} times`);
-  if (accentBg.size > maxAccentBg) warn(`anti-slop: ${accentBg.size} distinct accent-colored backgrounds (limit ${maxAccentBg}): ${[...accentBg.keys()].join(' ')}`);
+  if (accentBg.size > maxAccentBg) soft('W-ACCENT', id, `${accentBg.size} distinct accent-colored backgrounds (limit ${maxAccentBg}): ${[...accentBg.keys()].join(' ')}`);
   else pass(`anti-slop: ${accentBg.size} distinct accent-colored background(s) (limit ${maxAccentBg})`);
   // per source file: a file whose every first family is a system default renders in default fonts
   const defaultOnly = [...firstFamilies].filter(([, s]) => [...s].every((f) => SYSTEM_FONTS.has(f)));
   const chosen = [...new Set([...firstFamilies.values()].flatMap((s) => [...s]).filter((f) => !SYSTEM_FONTS.has(f)))];
-  if (!firstFamilies.size) warn('anti-slop: no font-family declared; alternatives render in the browser default font (AS-7)');
-  for (const [f, s] of defaultOnly) warn(`anti-slop: ${rel(f)} uses only system default fonts as first choice (${[...s].join(', ')}); choose and load real typefaces for body text and numbers (AS-7)`);
-  if (chosen.length && !/@font-face/i.test(rawAll)) warn(`anti-slop: chosen font(s) ${chosen.join(', ')} are not loaded with @font-face in 03-alts; captures may show a fallback (AS-7)`);
+  if (!firstFamilies.size) soft('W-FONT', id, 'no font-family declared; alternatives render in the browser default font (AS-7)');
+  for (const [f, s] of defaultOnly) soft('W-FONT', id, `${rel(f)} uses only system default fonts as first choice (${[...s].join(', ')}); choose and load real typefaces for body text and numbers (AS-7)`);
+  if (chosen.length && !/@font-face/i.test(rawAll)) soft('W-FONT', id, `chosen font(s) ${chosen.join(', ')} are not loaded with @font-face in 03-alts; captures may show a fallback (AS-7)`);
   else if (chosen.length && !defaultOnly.length) pass(`anti-slop: chosen font(s) ${chosen.join(', ')} loaded with @font-face`);
-  if (creamBg.size) warn(`anti-slop: cream/off-white page background ${[...creamBg].map(([k, w]) => `${k} at ${w}`).join('; ')}; record the product or brand reason in the AS-5 note and compare a white render`);
+  if (creamBg.size) soft('W-CREAM', id, `cream/off-white page background ${[...creamBg].map(([k, w]) => `${k} at ${w}`).join('; ')}; record the product or brand reason in the AS-5 note and compare a white render`);
   else pass('anti-slop: no cream/off-white page background');
 }
 // ---------- markup built in <script> ----------
@@ -459,7 +492,7 @@ const REQUIRED_READING = {
   1: ['references/discovery-and-tasks.md', 'references/guardrails/SKILL.source.md', 'references/guardrails/references/method.md', 'references/verification/references/state-design.md'],
   2: ['references/audit-and-research.md'],
   3: ['references/guides/01-good-ui-ux-reference-guide.md', 'references/guides/02-no-ai-slop-mobile-web-ui-ux.md'],
-  4: ['references/design-and-ideation.md', 'references/anti-slop.md'],
+  4: ['references/design-and-ideation.md', 'references/anti-slop.md', 'references/review-criteria.md'],
   5: ['references/guardrails/references/rules-foundations.md', 'references/guardrails/references/rules-patterns.md', 'references/guardrails/references/standards-and-scope.md', 'references/verification/SKILL.source.md'],
   6: ['references/implementation-and-validation.md', 'references/verification/references/browser-evidence.md'],
   7: [],
@@ -483,7 +516,7 @@ function s0() {
     let rowOk = true;
     if (!Number.isInteger(total) || total !== actual) { fail(`${label}: total_lines ${tl} != recount ${actual}`); rowOk = false; }
     if (!Number.isInteger(last) || last !== actual) { fail(`${label}: last_line_read ${ll} != ${actual} lines (not read to the last line)`); rowOk = false; }
-    if (isEmpty(method)) { fail(`${label}: method empty`); rowOk = false; }
+    if (isThin(method, 3)) { fail(`${label}: method "${method}" does not say how the file was read`); rowOk = false; }
     else if (/요약|summar|heading|제목만|목차만|skim|훑|grep only/i.test(method)) { fail(`${label}: method "${method}" is not a full read`); rowOk = false; }
     if (rowOk) { ok++; ledgerPaths.add(normPath(abs)); } else bad++;
   }
@@ -555,13 +588,13 @@ function s1() {
     if (!h) { bad(`00-contract.md missing section "${name}"`); continue; }
     const next = heads.find((x) => x.i > h.i);
     const body = lines.slice(h.i + 1, next ? next.i : lines.length).filter((l) => l.trim() && !/^\|?\s*:?-{2,}/.test(l));
-    if (body.length < 1) bad(`00-contract.md section "${name}" is empty`);
+    if (isThin(body.join(' '), 6)) bad(`00-contract.md section "${name}" is empty or a placeholder`);
   }
   if (/\{\{[^}]*\}\}/.test(md)) bad('00-contract.md still contains {{template}} placeholders');
   if (ok) pass(`contract: widths ${c.widths.join(',')}, screens ${c.screens.join(',')}, tasks ${c.tasks.join(',')}, scope ${c.scope}`);
   contract = c;
   guardrailRules = loadGuardrails(SKILL_ROOT);
-  ruleScope = readScope(md, kv.guardrail_topics, guardrailRules, fail);
+  ruleScope = readScope(md, kv.guardrail_topics, guardrailRules, fail, warn, c.scope === 'small-fix');
 }
 function needContract(what) { if (!contract) { fail(`${what}: cannot check without a valid 00-contract.md`); return false; } return true; }
 
@@ -577,7 +610,7 @@ function s2() {
     const d = imageDims(p);
     if (d.error) { fail(`${rel(p)}: ${d.error}`); continue; }
     if (!DPR.some((r) => Math.abs(d.w / w - r) < 0.01)) warn(`${rel(p)}: pixel width ${d.w} is not a device-pixel multiple of declared width ${w}`);
-    ok++;
+    if (checkInk(p)) ok++;
   }
   if (ok === contract.screens.length * contract.widths.length) pass(`before captures: ${ok} file(s) for ${contract.screens.length} screen(s) x ${contract.widths.length} width(s)`);
 }
@@ -622,10 +655,23 @@ function s3() {
     if (!/^ref-/i.test(path.basename(fp))) warn(`${label}: file name should start with ref-`);
     if (!/^https?:\/\//i.test(r.url)) { fail(`${label}: url must be http(s)`); rowsOk = false; }
     if (!/^\d{4}-\d{2}-\d{2}/.test(r.captured_at)) { fail(`${label}: captured_at must start with YYYY-MM-DD`); rowsOk = false; }
+    else {
+      const text = r.captured_at.slice(0, 10), day = new Date(text + 'T00:00:00Z');
+      if (Number.isNaN(day.getTime()) || day.toISOString().slice(0, 10) !== text || day.getTime() > Date.now() + 864e5) { fail(`${label}: captured_at ${text} is not a past date`); rowsOk = false; }
+    }
+    const thin = [['principle', 6], ['part', 2], ['not_borrowed', 2]].filter(([k, n]) => isThin(r[k], n) && !(k === 'not_borrowed' && r[k] === '없음')).map(([k]) => k);
+    if (thin.length) { fail(`${label}: placeholder text in ${thin.join(', ')}`); rowsOk = false; }
+    if (!checkInk(fp)) rowsOk = false;
     const tasks = r.task.split(/[,\s]+/).filter(Boolean);
     const unknownTasks = tasks.filter((t) => !contract.tasks.includes(t));
     if (unknownTasks.length) { fail(`${label}: task ${unknownTasks.join(',')} not declared in contract tasks`); rowsOk = false; }
-    refs.push({ ...r, tasks, key: urlKey(r.url), host: urlKey(r.url).split('/')[0], abs: normPath(fp) });
+    refs.push({ ...r, tasks, key: urlKey(r.url), host: urlKey(r.url).split('/')[0], abs: normPath(fp), path: fp });
+  }
+  // the same picture filed under two addresses is one reference
+  for (let i = 0; i < refs.length; i++) for (let j = i + 1; j < refs.length; j++) {
+    if (refs[i].key === refs[j].key) continue;
+    const a = loadPixels(refs[i].path), b = loadPixels(refs[j].path);
+    if (sha256(refs[i].path) === sha256(refs[j].path) || (a && b && Math.abs(a.w / a.h - b.w / b.h) < 0.01 && changedShare(a, b, a.w / 60) === 0)) { fail(`INDEX.md: ${refs[i].file} and ${refs[j].file} are the same picture with different urls`); rowsOk = false; }
   }
   if (rowsOk && borrow.rows.length) pass(`borrow table: ${borrow.rows.length} row(s) complete, every capture file valid`);
   if (!borrow.rows.length) fail('borrow table has no rows');
@@ -659,7 +705,9 @@ function s3() {
     const v = vmap.get(s.name.toLowerCase());
     if (!v) { fail(`visited-sites: relevant site "${s.name}" (${s.url}) has no row`); continue; }
     if (v.status === 'skipped') {
-      if (!skipReasonCategory(v.reason)) { fail(`visited-sites: "${s.name}" skip reason "${v.reason}" is not allowed (allowed: paid/subscription/trial, login or sign-up required, blocked/403/captcha/region, or not relevant to task <id>)`); continue; }
+      const why = skipReasonCategory(v.reason);
+      if (!why) { fail(`visited-sites: "${s.name}" skip reason "${v.reason}" is not allowed (allowed: paid/subscription/trial, login or sign-up required, blocked/403/captcha/region, or not relevant to task <id>)`); continue; }
+      if (s.access === 'free' && (why === 'paid' || why === 'login')) { fail(`visited-sites: "${s.name}" is free to browse without an account, so "${v.reason}" does not hold`); continue; }
       if (s.access === 'free') warn(`visited-sites: "${s.name}" is free to browse but was skipped: ${v.reason}`);
       vok++;
     } else if (v.status === 'visited') {
@@ -765,7 +813,76 @@ function checkFidelity(tables, ids, dir) {
   }
 }
 const alternativeIds = new Set();
-function s4() {
+// Source files of one alternative: alt-<id>*.html or alt-<id>/ plus the css they link. Css linked by nobody counts for all.
+function sourcesOf(id, dir, sources) {
+  const html = sources.filter((p) => /\.html?$/i.test(p)), css = sources.filter((p) => /\.css$/i.test(p));
+  const linked = (h) => [...(readText(h) ?? '').matchAll(/<link[^>]+href\s*=\s*["']?([^"'\s>]+\.css)/gi)].map((m) => normPath(path.resolve(path.dirname(h), m[1])));
+  const used = new Set(html.flatMap(linked));
+  const mine = html.filter((p) => new RegExp(`^alt-${id}([-./]|$)`, 'i').test(rel(p).replace(/^03-alts\//, '')));
+  const own = new Set(mine.flatMap(linked));
+  return [...mine, ...css.filter((p) => own.has(normPath(p)) || !used.has(normPath(p)))];
+}
+const MIN_STEP_GAP = 30; // seconds between first captures of two sections; the same page cut three times is instant
+function checkStepLog(id, dir, w) {
+  const log = readStepLog(dir).filter((e) => e.alt === id), first = new Map(), last = new Map();
+  for (const e of log) { if (!first.has(e.step)) first.set(e.step, e); last.set(e.step, e); }
+  const steps = [...last.keys()].sort((a, b) => a - b); let ok = true;
+  for (const n of listDir(path.join(dir, 'steps'))) {
+    const m = n.match(new RegExp(`^alt-${id}-step(\\d+)-${w}\\.(png|webp)$`, 'i')); if (!m) continue;
+    if (last.get(Number(m[1]))?.image_sha256 !== sha256(path.join(dir, 'steps', n))) { fail(`03-alts/steps/${n}: not taken with scripts/render.mjs <work> step ${id} ${Number(m[1])}`); ok = false; }
+  }
+  if (new Set([...last.values()].map((e) => e.html_sha256)).size < 3) { fail(`03-alts/steps: alternative ${id} has fewer than 3 different sources behind its section captures`); ok = false; }
+  for (let i = 1; i < steps.length; i++) {
+    const gap = (Date.parse(first.get(steps[i]).at) - Date.parse(first.get(steps[i - 1]).at)) / 1000;
+    if (!(gap >= MIN_STEP_GAP)) { fail(`03-alts/steps: alternative ${id} step ${steps[i]} was first taken ${Math.round(gap)}s after step ${steps[i - 1]}; draw and compare one section before the next`); ok = false; }
+  }
+  if (ok) pass(`03-alts/steps: alternative ${id} sections were rendered one after another (${steps.length})`);
+}
+// Opens the source at every width: the submitted capture must be this page, and the slop limits are read from what is visible.
+async function checkRendered(ids, dir) {
+  let browser;
+  try { browser = await openBrowser(); } catch (e) { fail(`cannot open the html alternatives: ${e.message}`); return; }
+  const few = (list) => [...new Set(list.map((x) => (Array.isArray(x) ? x.join(' ') : x)))].slice(0, 3).join('; ');
+  try {
+    for (const id of ids) {
+      const hits = new Map(); const hit = (code, m, n) => { const p = hits.get(code); if (!p || p.n < n) hits.set(code, { m, n }); };
+      let same = 0;
+      for (const w of contract.widths) {
+        const shot = findImage(dir, `alt-${id}-${w}`), src = altSource(dir, id, w);
+        if (!src) { fail(`03-alts/alt-${id}.html missing; the gate opens it to check alt-${id}-${w}`); continue; }
+        if (!shot || imageDims(shot).error) continue;
+        const d = imageDims(shot), scale = DPR.find((r) => Math.abs(d.w / w - r) < 0.01); if (!scale) continue;
+        const height = Math.round(d.h / scale), sent = loadPixels(shot);
+        const { png, m } = await renderAlt(browser, src, { width: w, height, scale });
+        if (sent) {
+          let diff = changedShare(sent, decodePng(png));
+          if (diff > 0.02 && height > viewHeight(w)) { const full = decodePng((await renderAlt(browser, src, { width: w, height: viewHeight(w), scale, full: true, inspect: false })).png); if (full.w === sent.w && Math.abs(full.h - sent.h) <= 2 * scale) diff = Math.min(diff, changedShare(sent, full)); }
+          if (diff > 0.02) fail(`${rel(shot)}: ${(diff * 100).toFixed(1)}% of the picture differs from ${rel(src)} opened at ${w}px; retake it with scripts/render.mjs <work> final ${id}`); else same++;
+        }
+        const at = `at ${w}px`;
+        if (m.overflow > 1) fail(`alt ${id}: page is ${m.overflow}px wider than the screen ${at}`);
+        if (m.bars.length) fail(`anti-slop: alt ${id}: left bar visible ${at}: ${few(m.bars)}`);
+        if (m.low.length) fail(`alt ${id}: ${m.low.length} text(s) below contrast 4.5 (large text 3) ${at}: ${few(m.low)}`);
+        if (m.unresolved) info(`alt ${id}: ${m.unresolved} text(s) on an image or gradient ${at}; check their contrast by eye`);
+        if (m.strips.length) hit('W-STRIP', `colored strip on the left edge ${at}: ${few(m.strips)}`, m.strips.length);
+        if (m.small.length) hit('W-SMALL', `${m.small.length} text(s) under ${w < 700 ? 15 : 14}px (F-11) ${at}: ${few(m.small)}`, m.small.length);
+        if (m.targets.length) hit('W-TARGET', `${m.targets.length} control(s) smaller than 44x44px (F-05) ${at}: ${few(m.targets)}`, m.targets.length);
+        if (m.dots.length > 4) hit('W-DOT', `${m.dots.length} lines join facts with a middle dot ${at}: ${few(m.dots)}`, m.dots.length);
+        if (m.emoji.length) hit('W-EMOJI', `emoji used in the interface ${at}: ${few(m.emoji)}`, m.emoji.length);
+        if (m.gradients.length) hit('W-GRADIENT', `gradient between strong colors ${at}: ${few(m.gradients)}`, m.gradients.length);
+        if (m.stats.length) hit('W-STAT', `same number card repeated ${at}: ${few(m.stats)}`, m.stats.length);
+        const odd = Object.keys(m.odd).map(Number).filter((n) => n < 24);
+        if (odd.length >= 3) hit('W-SPACING', `spacing values off the 2px/4px step ${at}: ${odd.join(', ')}px`, odd.length);
+        const glyphs = m.fonts.custom + m.fonts.system;
+        if (glyphs && m.fonts.system / glyphs > 0.1) hit('W-FONT', `${Math.round((m.fonts.system / glyphs) * 100)}% of the letters ${at} are drawn with an installed font (${Object.keys(m.fonts.names).slice(0, 3).join(', ')})`, m.fonts.system);
+      }
+      if (same === contract.widths.length) pass(`alt ${id}: captures match the opened source at ${contract.widths.join(', ')}px`);
+      for (const [code, { m }] of hits) soft(code, id, m);
+      if (!hits.size) pass(`anti-slop: alt ${id}: nothing to answer in the opened page`);
+    }
+  } catch (e) { fail(`cannot open the html alternatives: ${e.message}`); } finally { await browser.close(); }
+}
+async function s4() {
   if (!needContract('alternatives')) return;
   if (contract.scope === 'small-fix') { na('alternatives: scope small-fix (selected design is kept)'); return; }
   const dir = W('03-alts');
@@ -777,13 +894,24 @@ function s4() {
     for (const w of contract.widths) {
       const p = findImage(dir, `alt-${id}-${w}`);
       if (!p) { fail(`03-alts/alt-${id}-${w}.(png|webp) missing`); continue; }
-      const d = imageDims(p); if (d.error) fail(`${rel(p)}: ${d.error}`);
+      const d = imageDims(p); if (d.error) { fail(`${rel(p)}: ${d.error}`); continue; }
+      if (!DPR.some((r) => Math.abs(d.w / w - r) < 0.01)) fail(`${rel(p)}: pixel width ${d.w} is not the declared ${w}px or a device-pixel multiple of it`);
+      checkInk(p);
     }
     const b = findImage(path.join(dir, 'boards'), `board-${id}`);
     if (!b) fail(`03-alts/boards/board-${id}.(png|webp) missing (provenance board image)`);
     else { const d = imageDims(b); if (d.error) fail(`${rel(b)}: ${d.error}`); else boardImg.set(id, b); }
   }
+  // same picture or same layout in other colors is not another alternative
+  const list = [...ids], widest = Math.max(...contract.widths);
+  for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+    const [x, y] = [list[i], list[j]].map((id) => findImage(dir, `alt-${id}-${widest}`)); if (!x || !y) continue;
+    const a = loadPixels(x), b = loadPixels(y);
+    const like = sha256(x) === sha256(y) ? 1 : a && b ? layoutLikeness(a, b) : 0;
+    if (like >= 0.9) fail(`03-alts: ${list[i]} and ${list[j]} have the same layout at ${widest}px (likeness ${like.toFixed(2)}); alternatives must differ in structure`);
+  }
   const md = readText(path.join(dir, 'boards', 'board.md'));
+  if (md !== null) loadAnswers(parseTables(md));
   if (md === null) fail('03-alts/boards/board.md missing');
   else {
     const tables = parseTables(md);
@@ -824,12 +952,15 @@ function s4() {
     const sc = findTable(tables, ['alt', 'check', 'result']);
     if (!sc) fail('board.md: anti-slop self-check table (alt|check|result) missing');
     else {
-      const seen = new Map(); let ok = true;
+      const seen = new Map(), notes = new Map(); let ok = true;
       for (const row of sc.rows) {
         const alt = sc.get(row, 'alt').toLowerCase().replace(/^alt-/, ''); const chk = sc.get(row, 'check').toUpperCase().match(/AS-\d+/)?.[0]; const res = sc.get(row, 'result').toUpperCase();
         if (!chk) continue;
         if (!['PASS', 'FAIL'].includes(res)) { fail(`board.md line ${row.line}: self-check result must be PASS or FAIL`); ok = false; continue; }
         if (res === 'FAIL') { fail(`board.md line ${row.line}: alternative ${alt} fails ${chk} (fix the mockup before moving on)`); ok = false; }
+        const note = clean(row.cells[sc.headers.indexOf('note')]);
+        if (isThin(note, 6)) { fail(`board.md line ${row.line}: ${chk} note must say what was seen in alternative ${alt}`); ok = false; }
+        const key = alt + '|' + note; if (notes.has(key)) { fail(`board.md line ${row.line}: ${chk} repeats the note of ${notes.get(key)}`); ok = false; } else notes.set(key, chk);
         seen.set(`${alt}|${chk}`, res);
       }
       for (const id of ids) for (const a of AS_IDS) if (!seen.has(`${id}|${a}`)) { fail(`board.md: self-check ${a} missing for alternative ${id}`); ok = false; }
@@ -840,6 +971,8 @@ function s4() {
   else pass(`typical_scale: ${contract.kv.typical_scale}`);
   if (md !== null) checkFidelity(parseTables(md), ids, dir);
   if (md !== null) checkFrames(parseTables(md), ids);
+  if (contract.altSource === 'html') for (const id of ids) checkStepLog(id, dir, widest);
+  checkReviews(dir, ids, contract.widths, { pass, fail, warn });
   if (contract.existing === 'yes') {
     const screen = contract.kv.compare_screen || contract.screens[0];
     if (!contract.screens.includes(screen)) fail(`compare_screen "${screen}" is not in screens`);
@@ -862,7 +995,10 @@ function s4() {
   if (!sources.length) {
     if (contract.altSource === 'imagegen') warn('anti-slop lint skipped: alt_source imagegen has no html/css; the self-check table is the only slop evidence');
     else fail('03-alts has no .html/.css source; anti-slop lint cannot run (set alt_source: imagegen only for image-only alternatives)');
-  } else lintAlternatives(sources);
+  } else {
+    for (const id of ids) lintAlternatives(sourcesOf(id, dir, sources), id);
+    await checkRendered(ids, dir);
+  }
 }
 
 // ---------- S5 ----------
@@ -909,6 +1045,10 @@ function s5() {
       if (isEmpty(column(t, row, 'expected'))) { fail(`${label}: missing expected behavior`); ok = false; }
       const proof = column(t, row, 'proof');
       if (verdict === 'PASS' && !proofExists(work, work, proof)) { fail(`${label}: PASS requires a proof file in the work folder`); ok = false; }
+      if (verdict === 'PASS') for (const id of active) {
+        const problem = proofProblem(work, proof, id); if (problem) { fail(`${label}: ${problem}`); ok = false; }
+        if (ruleScope.get(id) === 'runtime' && isImage(proof)) { fail(`${label}: ${id} needs a record of running it (steps, response, saved state); a picture is not enough`); ok = false; }
+      }
       for (const id of active) afterProofs.set(id, { verdict, proof });
     }
     const uiIds = ids.filter((id) => known.has(id) && id.startsWith('UI-'));
@@ -928,6 +1068,7 @@ function s5() {
     if (applies === 'no' && verdict !== 'N/A') { fail(`${label}: applies no requires verdict N/A`); ok = false; }
     if (verdict === 'N/A' && (isEmpty(ev) || ev.trim().length < 4)) { fail(`${label}: N/A needs a reason in evidence`); ok = false; }
     if (verdict !== 'N/A' && isEmpty(ev)) { fail(`${label}: ${verdict} needs evidence or a reason`); ok = false; }
+    else if (isThin(ev, 4)) { fail(`${label}: "${ev}" is a placeholder, not evidence or a reason`); ok = false; }
     if (verdict === 'PASS') for (const m of ev.matchAll(/[\w./\\-]+\.(png|webp|jpe?g|md|html?|har|json|zip|txt|log)\b/gi)) {
       if (/^https?:/i.test(m[0])) continue;
       if (!isFile(path.resolve(work, m[0]))) { fail(`${label}: PASS evidence file "${m[0]}" not found`); ok = false; }
@@ -977,7 +1118,7 @@ function s6() {
     let ok = 0;
     for (const sc of contract.screens) for (const w of contract.widths) {
       const p = findImage(adir, `after-${sc}-${w}`);
-      if (!p) fail(`05-after/after-${sc}-${w}.(png|webp) missing`); else if (imageDims(p).error) fail(`${rel(p)}: ${imageDims(p).error}`); else ok++;
+      if (!p) fail(`05-after/after-${sc}-${w}.(png|webp) missing`); else if (imageDims(p).error) fail(`${rel(p)}: ${imageDims(p).error}`); else if (checkInk(p)) ok++;
     }
     if (ok === contract.screens.length * contract.widths.length) pass(`after captures: ${ok} file(s) (no before: existing_ui no)`);
     return;
@@ -992,7 +1133,13 @@ function s6() {
     const bd = imageDims(bp), ad = imageDims(ap);
     if (bd.error || ad.error) { fail(`${n} / ${path.basename(ap)}: ${bd.error || ad.error}`); continue; }
     if (bd.w !== ad.w || bd.h !== ad.h) { fail(`${n} ${bd.w}x${bd.h} vs ${path.basename(ap)} ${ad.w}x${ad.h}: pixel dimensions differ`); continue; }
-    if (sha256(bp) === sha256(ap)) warn(`${path.basename(ap)} is byte-identical to ${n} (was the after capture really taken?)`);
+    if (!checkInk(ap)) continue;
+    const pa = loadPixels(ap), pb = loadPixels(bp);
+    if (sha256(bp) === sha256(ap) || (pa && pb && changedShare(pa, pb) === 0)) {
+      const kept = kvList(contract.kv, 'unchanged').includes(stem);
+      if (!kept || isThin(contract.kv.unchanged_reason, 6)) { fail(`${path.basename(ap)} shows the same picture as ${n}; capture the implementation, or list ${stem} under unchanged with unchanged_reason in 00-contract.md`); continue; }
+      warn(`${path.basename(ap)} equals ${n}: ${contract.kv.unchanged_reason}`);
+    }
     if (fs.statSync(ap).mtimeMs < fs.statSync(bp).mtimeMs) warn(`${path.basename(ap)} is older than ${n}`);
     ok++;
   }
@@ -1024,8 +1171,15 @@ function s7() {
   if (contract.scope !== 'design-only') for (const n of listDir(W('05-after'))) if (/^after-.+\.(png|webp)$/i.test(n)) need.push(n);
   const notShown = need.filter((n) => !names.has(n.toLowerCase()));
   if (notShown.length) { fail(`06-report.md does not embed: ${notShown.join(', ')}`); ok = false; }
-  if (!/https:\/\/github\.com\/[^\s)]+\/(pull\/\d+|tree\/[^\s)]+|blob\/[^\s)]+)/.test(md)) { fail('06-report.md has no GitHub PR/branch link'); ok = false; }
-  if (!/RESULT:\s*(PASS|FAIL)/.test(md)) warn('06-report.md does not quote gate output (RESULT: line)');
+  const links = [...new Set([...md.matchAll(/https:\/\/github\.com\/[^\s)\]>]+\/(?:pull\/\d+|tree\/[^\s)\]>]+|blob\/[^\s)\]>]+)/g)].map((m) => m[0]))];
+  if (!links.length) { fail('06-report.md has no GitHub PR/branch link'); ok = false; }
+  else {
+    const found = links.slice(0, 5).map((u) => ({ u, ...checkGithubLink(u) }));
+    for (const l of found) if (l.ok === false) { fail(`06-report.md: ${l.u} does not open (${l.why})`); ok = false; } else if (l.ok === null) warn(`06-report.md: ${l.u} not checked (${l.why})`);
+  }
+  const quoted = [...md.matchAll(/RESULT:\s*(PASS|FAIL)/g)].pop()?.[1];
+  if (!quoted) warn('06-report.md does not quote gate output (RESULT: line)');
+  else if (quoted === 'FAIL') { fail('06-report.md: the last quoted gate line is RESULT: FAIL'); ok = false; }
   if (ok) pass(`report: ${embeds.length} image(s) embedded inline, boards, before/alternative comparisons and before/after pairs shown, PR link present`);
 }
 
@@ -1035,7 +1189,7 @@ console.log(`gate: ${work.replace(/\\/g, '/')}  stages S0..S${stage}  (skill ${S
 for (let n = 0; n <= stage; n++) {
   cur = n;
   console.log(`== S${n} ${STAGES[n][0]} ==`);
-  try { STAGES[n][1](); requireReading(n); }
+  try { await STAGES[n][1](); requireReading(n); }
   catch (e) { fail(`internal error: ${e.stack || e.message}`); }
 }
 const verdict = counts.FAIL ? 'FAIL' : 'PASS';

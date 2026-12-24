@@ -2,8 +2,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { clean, findTable, isEmpty, isFile, parseTables } from './lib.mjs';
+import { isThin } from './evidence.mjs';
 
 const groups = ['foundations', 'patterns', 'components', 'inputs', 'technologies'];
+// Rules that hold for any screen, whatever it does (references/guardrails/README.md). They cannot be excluded as "no".
+export const COMMON_RULES = [
+  'F-03', 'F-04', 'F-11', 'F-12', 'F-13', 'F-14', 'F-19', 'F-20', 'F-22', // reading
+  'F-01', 'F-02', 'F-15', 'F-16', 'F-17', 'F-18', 'F-25', 'C-18', 'C-24', 'C-26', // order and layout
+  'F-26', 'F-36', 'F-37', 'F-42', // words
+  'F-05', 'F-06', 'C-01', 'C-02', 'C-03', 'I-03', 'I-04', 'I-05', 'I-06', 'I-08', 'I-09', 'I-10', 'I-11', // acting
+  'P-01', 'P-04', 'P-05', 'P-13', 'F-38', 'F-39', 'F-41', // states and returning
+];
 const split = value => value.split(/[,\s]+/).filter(Boolean);
 
 export function loadGuardrails(skill) {
@@ -21,7 +30,7 @@ export function loadGuardrails(skill) {
   return rules;
 }
 
-export function readScope(md, topicKeys, rules, fail) {
+export function readScope(md, topicKeys, rules, fail, warn = () => {}, smallFix = false) {
   const scope = new Map();
   const table = findTable(parseTables(md), ['rule_id', 'applicability', 'reason']);
   if (!table) {
@@ -37,15 +46,18 @@ export function readScope(md, topicKeys, rules, fail) {
     const ids = split(table.get(row, 'rule_id'));
     const value = table.get(row, 'applicability');
     const reason = table.get(row, 'reason');
-    if (!ids.length || isEmpty(reason) || !['design', 'runtime', 'no', 'exception', 'unknown'].includes(value)) {
+    if (!ids.length || isThin(reason) || !['design', 'runtime', 'no', 'exception', 'unknown'].includes(value)) {
       fail(`00-contract.md line ${row.line}: supply rule ids, applicability and a concrete reason`);
       continue;
     }
+    if (value === 'no' && ids.length > 60) warn(`00-contract.md line ${row.line}: one reason excludes ${ids.length} rules; group them by the reason that really applies`);
     for (const id of ids) {
       if (!rules.has(id) || scope.has(id)) { fail(`00-contract.md: unknown or duplicate guardrail ${id}`); continue; }
       const matches = rules.get(id).topics.some(topic => topics.has(topic));
+      const common = COMMON_RULES.includes(id);
+      if (common && value === 'no' && !matches) (smallFix ? warn : fail)(`${id}: common rule for every screen; assess it, or give this rule its own exception row`);
       if (matches && value === 'no') fail(`${id}: declared topic applies; assess the rule or document a rule-specific exception`);
-      if (value === 'exception' && (!matches || ids.length !== 1)) fail(`${id}: use exception only for a single rule in a declared topic`);
+      if (value === 'exception' && (!(matches || common) || ids.length !== 1)) fail(`${id}: use exception only for a single common rule or a single rule in a declared topic`);
       scope.set(id, value);
     }
   }
